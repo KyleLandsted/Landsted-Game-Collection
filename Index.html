@@ -1,0 +1,2909 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GameVault — Physical Game Collection Catalog</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://apis.google.com/js/api.js" async defer></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              50: '#f8fafc',
+              100: '#f1f5f9',
+              200: '#e2e8f0',
+              800: '#181c28',
+              850: '#131621',
+              900: '#0d1018',
+              950: '#090b11',
+            },
+            accent: {
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+    .cover-shine {
+      background: linear-gradient(135deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 40%, rgba(0,0,0,0.35) 100%);
+    }
+    .cover-grid {
+      background-image: radial-gradient(rgba(255,255,255,0.13) 1px, transparent 1px);
+      background-size: 14px 14px;
+    }
+    .modal-backdrop {
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    /* Custom thin scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148,163,184,0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148,163,184,0.55); }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter { animation: toastIn 0.2s ease-out forwards; }
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-enter { animation: modalIn 0.18s ease-out forwards; }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-surface-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-surface-900/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 text-white shrink-0">
+          <i data-lucide="gamepad-2" class="w-5 h-5"></i>
+        </div>
+        <div class="leading-tight">
+          <h1 class="text-base font-bold tracking-tight">GameVault</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Physical Collection</p>
+        </div>
+      </div>
+
+      <!-- Desktop Nav Tabs -->
+      <nav class="hidden md:flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-surface-800 border border-slate-200/70 dark:border-slate-700/60" aria-label="Main navigation">
+        <button data-tab="library" class="nav-tab px-4 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-all">
+          <i data-lucide="library" class="w-4 h-4"></i>
+          <span>Library</span>
+          <span id="nav-count-library" class="ml-1 text-[11px] px-1.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-700/80">0</span>
+        </button>
+        <button data-tab="wishlist" class="nav-tab px-4 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-all">
+          <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+          <span>Wishlist</span>
+          <span id="nav-count-wishlist" class="ml-1 text-[11px] px-1.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-700/80">0</span>
+        </button>
+        <button data-tab="stats" class="nav-tab px-4 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-all">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>Stats</span>
+        </button>
+      </nav>
+
+      <!-- Right Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Data Dropdown -->
+        <div class="relative">
+          <button id="btn-data-menu" class="p-2 sm:px-3 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-surface-800 hover:bg-slate-100 dark:hover:bg-slate-700/70 text-sm font-medium flex items-center gap-1.5 transition-colors" title="Import, export & data options">
+            <i data-lucide="database" class="w-4 h-4 text-slate-600 dark:text-slate-300"></i>
+            <span class="hidden sm:inline">Data</span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 hidden sm:inline text-slate-400"></i>
+          </button>
+          <div id="data-menu-dropdown" class="hidden absolute right-0 mt-2 w-52 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-800 shadow-xl py-1.5 z-40">
+            <button id="btn-export-json" class="w-full px-3.5 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700/60 flex items-center gap-2.5">
+              <i data-lucide="download" class="w-4 h-4 text-indigo-500"></i>
+              <span>Export JSON Backup</span>
+            </button>
+            <button id="btn-export-csv" class="w-full px-3.5 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700/60 flex items-center gap-2.5">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-500"></i>
+              <span>Export CSV</span>
+            </button>
+            <label for="input-import-json" class="w-full px-3.5 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700/60 flex items-center gap-2.5 cursor-pointer">
+              <i data-lucide="upload" class="w-4 h-4 text-sky-500"></i>
+              <span>Import JSON</span>
+            </label>
+            <input id="input-import-json" type="file" class="hidden" />
+            <label for="input-import-csv" class="w-full px-3.5 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700/60 flex items-center gap-2.5 cursor-pointer">
+              <i data-lucide="file-up" class="w-4 h-4 text-amber-500"></i>
+              <span>Import CSV (PriceCharting)</span>
+            </label>
+            <input id="input-import-csv" type="file" class="hidden" />
+            <div class="my-1 border-t border-slate-200 dark:border-slate-700"></div>
+            <button id="btn-load-sample" class="w-full px-3.5 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700/60 flex items-center gap-2.5">
+              <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+              <span>Load Sample Data</span>
+            </button>
+            <button id="btn-clear-all" class="w-full px-3.5 py-2 text-left text-sm text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-2.5">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+              <span>Clear All Games</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Theme Toggle -->
+        <button id="btn-theme-toggle" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-surface-800 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors" title="Toggle light/dark theme" aria-label="Toggle theme">
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+          <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-slate-600"></i>
+        </button>
+
+        <!-- Add Game Button -->
+        <button id="btn-add-game" class="px-3.5 sm:px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white text-sm font-semibold flex items-center gap-1.5 shadow-lg shadow-indigo-600/25 transition-all">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Add Game</span>
+          <span class="sm:hidden">Add</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Nav Tabs -->
+    <div class="md:hidden border-t border-slate-200/70 dark:border-slate-800/70 px-4 py-2 flex items-center gap-1.5">
+      <button data-tab="library" class="nav-tab flex-1 py-1.5 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-all">
+        <i data-lucide="library" class="w-3.5 h-3.5"></i>
+        <span>Library</span>
+      </button>
+      <button data-tab="wishlist" class="nav-tab flex-1 py-1.5 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-all">
+        <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i>
+        <span>Wishlist</span>
+      </button>
+      <button data-tab="stats" class="nav-tab flex-1 py-1.5 rounded-lg text-xs font-medium flex items-center justify-center gap-1.5 transition-all">
+        <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+        <span>Stats</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-20">
+    <!-- Sample Data Notice Banner -->
+    <div id="sample-banner" class="hidden mb-5 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/80 dark:bg-indigo-950/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-indigo-900 dark:text-indigo-200">
+      <div class="flex items-center gap-2 min-w-0">
+        <i data-lucide="info" class="w-4 h-4 shrink-0 text-indigo-500 dark:text-indigo-400"></i>
+        <span>Starter sample entries loaded (hours, prices, and ratings are editable placeholders). Changes save automatically in your browser.</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-banner-clear" class="font-medium underline underline-offset-2 hover:text-indigo-600 dark:hover:text-white">Clear all</button>
+        <button id="btn-banner-dismiss" class="p-1 rounded-lg hover:bg-indigo-200/60 dark:hover:bg-indigo-800/50" aria-label="Dismiss notice">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- LIBRARY & WISHLIST VIEW -->
+    <section id="view-collection">
+      <!-- KPI Cards (Library only) -->
+      <div id="kpi-strip" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span>Total Games</span>
+            <i data-lucide="disc-3" class="w-4 h-4 text-indigo-500"></i>
+          </div>
+          <div id="kpi-total" class="mt-2 text-2xl font-bold tracking-tight">0</div>
+        </div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span>Playing</span>
+            <i data-lucide="play-circle" class="w-4 h-4 text-emerald-500"></i>
+          </div>
+          <div id="kpi-playing" class="mt-2 text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">0</div>
+        </div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span>Completed</span>
+            <i data-lucide="trophy" class="w-4 h-4 text-amber-500"></i>
+          </div>
+          <div id="kpi-completed" class="mt-2 text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400">0</div>
+        </div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span>Backlog</span>
+            <i data-lucide="layers" class="w-4 h-4 text-sky-500"></i>
+          </div>
+          <div id="kpi-backlog" class="mt-2 text-2xl font-bold tracking-tight text-sky-600 dark:text-sky-400">0</div>
+        </div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span>Hours Played</span>
+            <i data-lucide="clock" class="w-4 h-4 text-violet-500"></i>
+          </div>
+          <div id="kpi-hours" class="mt-2 text-2xl font-bold tracking-tight">0h</div>
+        </div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span>Total Spent</span>
+            <i data-lucide="wallet" class="w-4 h-4 text-rose-500"></i>
+          </div>
+          <div id="kpi-value" class="mt-2 text-2xl font-bold tracking-tight">$0</div>
+        </div>
+      </div>
+
+      <!-- Wishlist Header (Wishlist only) -->
+      <div id="wishlist-header" class="hidden mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold tracking-tight">Wishlist</h2>
+          <p class="text-sm text-slate-500 dark:text-slate-400">Games you plan to pick up next. Move any title straight into your library when purchased.</p>
+        </div>
+        <div class="flex items-center gap-3 text-sm">
+          <div class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900">
+            <span class="text-slate-500 dark:text-slate-400">Est. Total: </span>
+            <span id="wishlist-total-price" class="font-semibold">$0.00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toolbar: Search, Filters, Sort, View Toggle -->
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 p-3.5 mb-5 space-y-3">
+        <div class="flex flex-col lg:flex-row gap-2.5">
+          <!-- Search -->
+          <div class="relative flex-1 min-w-0">
+            <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i>
+            <input id="input-search" type="text" placeholder="Search titles, developers, tags, notes... (press /)" class="w-full pl-10 pr-9 py-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60 focus:border-indigo-500" />
+            <button id="btn-clear-search" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" aria-label="Clear search">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <!-- Filter Row -->
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="filter-platform" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
+              <option value="">All Platforms</option>
+            </select>
+            <select id="filter-status" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
+              <option value="">All Statuses</option>
+              <option value="Playing">Playing</option>
+              <option value="Completed">Completed</option>
+              <option value="Backlog">Backlog</option>
+              <option value="On Hold">On Hold</option>
+              <option value="Dropped">Dropped</option>
+            </select>
+            <select id="filter-genre" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
+              <option value="">All Genres</option>
+            </select>
+            <select id="filter-condition" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
+              <option value="">All Conditions</option>
+              <option value="New">New</option>
+              <option value="CIB">CIB</option>
+              <option value="Game in box">Game in box</option>
+              <option value="Loose">Loose</option>
+              <option value="Box only">Box only</option>
+              <option value="Manual only">Manual only</option>
+            </select>
+            <button id="btn-filter-favorites" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-surface-800 text-sm font-medium flex items-center gap-1.5 transition-colors" title="Show favorites only">
+              <i data-lucide="heart" class="w-4 h-4"></i>
+              <span class="hidden sm:inline">Favorites</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div class="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+            <span id="results-count">Showing 0 games</span>
+            <button id="btn-reset-filters" class="hidden text-indigo-600 dark:text-indigo-400 font-medium hover:underline">Reset filters</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="sort-by" class="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">Sort:</label>
+            <select id="sort-by" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-surface-800 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
+              <option value="added_desc">Recently Added</option>
+              <option value="title_asc">Title (A–Z)</option>
+              <option value="title_desc">Title (Z–A)</option>
+              <option value="rating_desc">Highest Rated</option>
+              <option value="year_desc">Newest Release</option>
+              <option value="year_asc">Oldest Release</option>
+              <option value="hours_desc">Most Played</option>
+              <option value="price_desc">Highest Price</option>
+            </select>
+            <div class="flex items-center rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-surface-800 p-0.5">
+              <button id="btn-view-grid" class="p-1.5 rounded-md transition-colors" title="Grid view" aria-label="Grid view">
+                <i data-lucide="layout-grid" class="w-4 h-4"></i>
+              </button>
+              <button id="btn-view-list" class="p-1.5 rounded-md transition-colors" title="List view" aria-label="List view">
+                <i data-lucide="list" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Games Container -->
+      <div id="games-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"></div>
+      <div id="games-list" class="hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 overflow-x-auto">
+        <table class="w-full text-sm text-left border-collapse min-w-[720px]">
+          <thead class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-surface-800/80 border-b border-slate-200 dark:border-slate-800">
+            <tr>
+              <th class="py-3 px-4 font-semibold">Game</th>
+              <th class="py-3 px-3 font-semibold">Platform</th>
+              <th class="py-3 px-3 font-semibold">Status</th>
+              <th class="py-3 px-3 font-semibold">Condition</th>
+              <th class="py-3 px-3 font-semibold text-right">Hours</th>
+              <th class="py-3 px-3 font-semibold text-center">Rating</th>
+              <th class="py-3 px-3 font-semibold text-right">Price</th>
+              <th class="py-3 px-4 font-semibold text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="games-list-body" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
+        </table>
+      </div>
+
+      <!-- Pagination Footer -->
+      <div id="pagination-bar" class="hidden mt-6 flex flex-wrap items-center justify-center gap-3">
+        <button id="btn-show-more" class="px-5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-900 hover:bg-slate-100 dark:hover:bg-surface-800 text-sm font-semibold shadow-sm transition-colors">
+          Show more
+        </button>
+        <button id="btn-show-all" class="px-4 py-2 rounded-xl text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
+          Show all
+        </button>
+      </div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-surface-900/50 py-16 px-6 text-center">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-4">
+          <i data-lucide="gamepad-2" class="w-7 h-7"></i>
+        </div>
+        <h3 id="empty-title" class="text-lg font-semibold">No games found</h3>
+        <p id="empty-subtitle" class="mt-1 text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">Try clearing your filters or add a new title to your collection.</p>
+        <div class="mt-5 flex items-center justify-center gap-2.5 flex-wrap">
+          <button id="btn-empty-add" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium inline-flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-4 h-4"></i> Add Game
+          </button>
+          <button id="btn-empty-reset" class="hidden px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm font-medium">
+            Reset Filters
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATS VIEW -->
+    <section id="view-stats" class="hidden space-y-6">
+      <div>
+        <h2 class="text-xl font-bold tracking-tight">Collection Analytics</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Live breakdown of your owned library (excludes wishlist items).</p>
+      </div>
+
+      <!-- Highlights Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 p-5">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Completion Rate</p>
+          <p id="stat-completion-rate" class="mt-2 text-3xl font-bold tracking-tight">0%</p>
+          <p id="stat-completion-detail" class="mt-1 text-xs text-slate-500 dark:text-slate-400">0 of 0 games beaten</p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 p-5">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Average Rating</p>
+          <p id="stat-avg-rating" class="mt-2 text-3xl font-bold tracking-tight">—</p>
+          <p id="stat-rated-count" class="mt-1 text-xs text-slate-500 dark:text-slate-400">0 rated titles</p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 p-5">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">New &amp; CIB</p>
+          <p id="stat-condition-split" class="mt-2 text-3xl font-bold tracking-tight">0 / 0</p>
+          <p id="stat-condition-detail" class="mt-1 text-xs text-slate-500 dark:text-slate-400">0 loose or partial items</p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 p-5">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Most Played</p>
+          <p id="stat-most-played" class="mt-2 text-lg font-bold tracking-tight truncate">—</p>
+          <p id="stat-most-played-hours" class="mt-1 text-xs text-slate-500 dark:text-slate-400">0 hours logged</p>
+        </div>
+      </div>
+
+      <!-- Charts Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 p-5">
+          <h3 class="text-sm font-semibold mb-4 flex items-center gap-2">
+            <i data-lucide="monitor-smartphone" class="w-4 h-4 text-indigo-500"></i>
+            Games by Platform
+          </h3>
+          <div class="relative h-72">
+            <canvas id="chart-platform"></canvas>
+          </div>
+        </div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 p-5">
+          <h3 class="text-sm font-semibold mb-4 flex items-center gap-2">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-emerald-500"></i>
+            Games by Status
+          </h3>
+          <div class="relative h-72">
+            <canvas id="chart-status"></canvas>
+          </div>
+        </div>
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 p-5 lg:col-span-2">
+          <h3 class="text-sm font-semibold mb-4 flex items-center gap-2">
+            <i data-lucide="tags" class="w-4 h-4 text-violet-500"></i>
+            Top Genres & Hours Logged
+          </h3>
+          <div class="relative h-72">
+            <canvas id="chart-genre"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Platform Spend Table -->
+      <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 p-5">
+        <h3 class="text-sm font-semibold mb-3">Platform Summary</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th class="py-2.5 pr-4">Platform</th>
+                <th class="py-2.5 px-4 text-right">Games</th>
+                <th class="py-2.5 px-4 text-right">Completed</th>
+                <th class="py-2.5 px-4 text-right">Hours</th>
+                <th class="py-2.5 pl-4 text-right">Total Spent</th>
+              </tr>
+            </thead>
+            <tbody id="stats-platform-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ADD / EDIT GAME MODAL -->
+  <div id="modal-game" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 modal-backdrop">
+    <div class="modal-enter w-full max-w-2xl max-h-[92vh] flex flex-col rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-surface-900 shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 id="modal-game-title" class="text-lg font-bold tracking-tight">Add Game</h2>
+        <button type="button" data-close-modal="modal-game" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="form-game" class="overflow-y-auto p-5 space-y-4">
+        <input type="hidden" id="field-id" />
+
+        <!-- Prominent Photo Upload & Title Row -->
+        <div class="flex flex-col sm:flex-row gap-4">
+          <div class="flex flex-col items-center sm:items-start shrink-0 gap-2 w-full sm:w-36">
+            <label for="field-cover-upload" id="cover-dropzone" class="relative w-28 sm:w-32 aspect-[3/4] rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-indigo-500 dark:hover:border-indigo-400 bg-slate-50 dark:bg-surface-800/70 overflow-hidden cursor-pointer flex flex-col items-center justify-center text-center transition-colors group mx-auto sm:mx-0">
+              <div id="cover-preview-thumb" class="absolute inset-0 flex flex-col items-center justify-center p-2"></div>
+              <div id="cover-upload-overlay" class="absolute inset-0 bg-slate-950/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white text-[11px] font-medium gap-1">
+                <i data-lucide="camera" class="w-4 h-4"></i>
+                <span>Add Photos</span>
+              </div>
+            </label>
+            <input id="field-cover-upload" type="file" accept="image/*" multiple class="hidden" />
+            <div class="flex items-center gap-2 w-full justify-center sm:justify-start">
+              <label for="field-cover-upload" class="cursor-pointer text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1">
+                <i data-lucide="image-plus" class="w-3 h-3"></i> Add photos
+              </label>
+              <button type="button" id="btn-remove-cover" class="hidden text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline">
+                Clear all
+              </button>
+            </div>
+            <p id="modal-photo-count" class="text-[10px] text-slate-400 hidden"></p>
+          </div>
+
+          <div class="flex-1 min-w-0 space-y-3.5">
+            <div>
+              <label for="field-title" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Title <span class="text-rose-500">*</span></label>
+              <input id="field-title" type="text" required placeholder="e.g. Hollow Knight" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+              <p id="error-title" class="hidden mt-1 text-xs text-rose-500">Please enter a game title.</p>
+            </div>
+            <div>
+              <label for="field-developer" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Developer / Publisher</label>
+              <input id="field-developer" type="text" placeholder="e.g. Team Cherry" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+            </div>
+            <div>
+              <span class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Fallback Cover Color <span class="font-normal text-slate-400">(if no photo)</span></span>
+              <div id="cover-theme-swatches" class="flex flex-wrap gap-2"></div>
+              <input type="hidden" id="field-theme" value="indigo" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Attached Photos Strip (shown when 1+ photos attached) -->
+        <div id="modal-photos-strip" class="hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-surface-800/40 p-2.5">
+          <div class="flex items-center justify-between mb-2 px-0.5">
+            <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Game Photos <span class="font-normal text-slate-400">(click a photo to set as cover)</span></span>
+            <label for="field-cover-upload" class="cursor-pointer text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">+ More</label>
+          </div>
+          <div id="modal-photos-list" class="flex gap-2 overflow-x-auto pb-1"></div>
+        </div>
+
+        <!-- Google Drive Photo Link & Folder Link -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-surface-800/40 p-3">
+          <div>
+            <label for="field-photo-url" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1">
+              <i data-lucide="link-2" class="w-3.5 h-3.5 text-indigo-500"></i>
+              Add Photo from Link / Google Drive
+            </label>
+            <div class="flex gap-1.5">
+              <input id="field-photo-url" type="url" placeholder="Paste image or Drive file link..." class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-800 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+              <button type="button" id="btn-add-photo-url" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0">Add</button>
+            </div>
+          </div>
+          <div>
+            <label for="field-drive-folder" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1">
+              <i data-lucide="folder-open" class="w-3.5 h-3.5 text-amber-500"></i>
+              Google Drive Folder Link <span class="font-normal text-slate-400">(optional)</span>
+            </label>
+            <div class="flex gap-1.5">
+              <input id="field-drive-folder" type="url" placeholder="https://drive.google.com/drive/folders/..." class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-800 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+              <button type="button" id="btn-pick-drive-folder" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold shrink-0 inline-flex items-center gap-1" title="Select a folder from Google Drive">
+                <i data-lucide="folder-search" class="w-3.5 h-3.5"></i>
+                <span>Browse</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Platform, Genre, Year -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div>
+            <label for="field-platform" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Platform <span class="text-rose-500">*</span></label>
+            <select id="field-platform" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
+              <option value="Nintendo Switch 2">Nintendo Switch 2</option>
+              <option value="Nintendo Switch">Nintendo Switch</option>
+              <option value="PS5">PS5</option>
+              <option value="PS4">PS4</option>
+              <option value="PS3">PS3</option>
+              <option value="Xbox Series X|S">Xbox Series X|S</option>
+              <option value="Xbox One">Xbox One</option>
+              <option value="Xbox 360">Xbox 360</option>
+              <option value="SNES / Retro">SNES / Retro</option>
+              <option value="PC">PC</option>
+              <option value="Other">Other</option>
+            </select>
+            <div id="custom-wrap-platform" class="hidden mt-1.5 flex items-center gap-1.5">
+              <input id="custom-input-platform" type="text" placeholder="e.g. GameCube" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-indigo-400/70 bg-white dark:bg-surface-800 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+              <button type="button" data-custom-save="platform" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0">Add</button>
+              <button type="button" data-custom-cancel="platform" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0" title="Cancel"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>
+          <div>
+            <label for="field-genre" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Genre</label>
+            <select id="field-genre" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
+              <option value="Action RPG">Action RPG</option>
+              <option value="RPG">RPG</option>
+              <option value="Action-Adventure">Action-Adventure</option>
+              <option value="Platformer">Platformer</option>
+              <option value="Metroidvania">Metroidvania</option>
+              <option value="Roguelike">Roguelike</option>
+              <option value="Shooter">Shooter</option>
+              <option value="Strategy">Strategy</option>
+              <option value="Simulation">Simulation</option>
+              <option value="Racing">Racing</option>
+              <option value="Sports">Sports</option>
+              <option value="Puzzle">Puzzle</option>
+              <option value="Horror">Horror</option>
+              <option value="Fighting">Fighting</option>
+              <option value="Indie">Indie</option>
+            </select>
+            <div id="custom-wrap-genre" class="hidden mt-1.5 flex items-center gap-1.5">
+              <input id="custom-input-genre" type="text" placeholder="e.g. Visual Novel" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-indigo-400/70 bg-white dark:bg-surface-800 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+              <button type="button" data-custom-save="genre" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0">Add</button>
+              <button type="button" data-custom-cancel="genre" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0" title="Cancel"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>
+          <div>
+            <label for="field-year" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Release Year</label>
+            <input id="field-year" type="number" min="1970" max="2035" placeholder="2025" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          </div>
+        </div>
+
+        <!-- Status, Condition, Edition -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div>
+            <label for="field-status" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Status</label>
+            <select id="field-status" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
+              <option value="Backlog">Backlog</option>
+              <option value="Playing">Playing</option>
+              <option value="Completed">Completed</option>
+              <option value="On Hold">On Hold</option>
+              <option value="Dropped">Dropped</option>
+              <option value="Wishlist">Wishlist</option>
+            </select>
+            <div id="custom-wrap-status" class="hidden mt-1.5 flex items-center gap-1.5">
+              <input id="custom-input-status" type="text" placeholder="e.g. Loaned Out" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-indigo-400/70 bg-white dark:bg-surface-800 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+              <button type="button" data-custom-save="status" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0">Add</button>
+              <button type="button" data-custom-cancel="status" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0" title="Cancel"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>
+          <div>
+            <label for="field-condition" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Condition <span class="text-rose-500">*</span></label>
+            <select id="field-condition" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
+              <option value="New">New</option>
+              <option value="CIB">CIB</option>
+              <option value="Game in box">Game in box</option>
+              <option value="Loose">Loose</option>
+              <option value="Box only">Box only</option>
+              <option value="Manual only">Manual only</option>
+            </select>
+            <div id="custom-wrap-condition" class="hidden mt-1.5 flex items-center gap-1.5">
+              <input id="custom-input-condition" type="text" placeholder="e.g. Graded" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-indigo-400/70 bg-white dark:bg-surface-800 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+              <button type="button" data-custom-save="condition" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0">Add</button>
+              <button type="button" data-custom-cancel="condition" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0" title="Cancel"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>
+          <div>
+            <label for="field-edition" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Edition</label>
+            <select id="field-edition" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60">
+              <option value="Standard">Standard</option>
+              <option value="Steelbook">Steelbook</option>
+              <option value="Collector's">Collector's Edition</option>
+              <option value="Deluxe / GOTY">Deluxe / GOTY</option>
+              <option value="Limited Print">Limited Print</option>
+              <option value="Greatest Hits">Greatest Hits / Selects</option>
+            </select>
+            <div id="custom-wrap-edition" class="hidden mt-1.5 flex items-center gap-1.5">
+              <input id="custom-input-edition" type="text" placeholder="e.g. Day One" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-indigo-400/70 bg-white dark:bg-surface-800 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+              <button type="button" data-custom-save="edition" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shrink-0">Add</button>
+              <button type="button" data-custom-cancel="edition" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700 shrink-0" title="Cancel"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hours, Price, Rating -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div>
+            <label for="field-hours" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Hours Played</label>
+            <input id="field-hours" type="number" min="0" step="0.5" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          </div>
+          <div>
+            <label for="field-price" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Price Paid ($)</label>
+            <input id="field-price" type="number" min="0" step="0.01" placeholder="0.00" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Rating</label>
+            <div id="field-rating-stars" class="flex items-center gap-1 py-1.5">
+              <!-- Populated by JS -->
+            </div>
+            <input type="hidden" id="field-rating" value="0" />
+          </div>
+        </div>
+
+        <!-- Tags & Favorite -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-end">
+          <div class="sm:col-span-2">
+            <label for="field-tags" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Tags <span class="font-normal text-slate-400">(comma-separated)</span></label>
+            <input id="field-tags" type="text" placeholder="e.g. soulslike, co-op, open-world" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60" />
+          </div>
+          <label class="flex items-center gap-2.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 cursor-pointer select-none">
+            <input id="field-favorite" type="checkbox" class="w-4 h-4 rounded text-rose-500 focus:ring-rose-500" />
+            <span class="text-sm font-medium flex items-center gap-1.5">
+              <i data-lucide="heart" class="w-4 h-4 text-rose-500"></i> Favorite
+            </span>
+          </label>
+        </div>
+
+        <!-- Notes -->
+        <div>
+          <label for="field-notes" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Personal Notes</label>
+          <textarea id="field-notes" rows="2" placeholder="Progress, edition details, loaned to, thoughts..." class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-surface-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-y"></textarea>
+        </div>
+      </form>
+
+      <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-surface-800/40 flex items-center justify-end gap-2.5">
+        <button type="button" data-close-modal="modal-game" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm font-medium">Cancel</button>
+        <button type="submit" form="form-game" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-md shadow-indigo-600/20">Save Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME DETAIL MODAL -->
+  <div id="modal-detail" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 modal-backdrop">
+    <div class="modal-enter w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-surface-900 shadow-2xl overflow-hidden">
+      <div id="detail-content" class="overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- CONFIRMATION MODAL (replaces alert/confirm) -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/65 modal-backdrop">
+    <div class="modal-enter w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-900 shadow-2xl p-5">
+      <h3 id="confirm-title" class="text-base font-bold">Are you sure?</h3>
+      <p id="confirm-message" class="mt-2 text-sm text-slate-600 dark:text-slate-300"></p>
+      <div id="confirm-actions" class="mt-5 flex items-center justify-end gap-2"></div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'gamevault_collection_v1';
+      const THEME_KEY = 'gamevault_theme_v1';
+      const BANNER_KEY = 'gamevault_sample_banner_dismissed_v1';
+      const CUSTOM_OPTS_KEY = 'gamevault_custom_options_v1';
+
+      const COVER_THEMES = {
+        indigo:  { label: 'Indigo',  gradient: 'from-indigo-600 via-violet-700 to-slate-900', dot: '#6366f1' },
+        emerald: { label: 'Emerald', gradient: 'from-emerald-500 via-teal-700 to-slate-900', dot: '#10b981' },
+        crimson: { label: 'Crimson', gradient: 'from-rose-600 via-red-800 to-slate-950', dot: '#e11d48' },
+        amber:   { label: 'Amber',   gradient: 'from-amber-500 via-orange-700 to-stone-900', dot: '#f59e0b' },
+        sky:     { label: 'Sky',     gradient: 'from-sky-500 via-blue-700 to-slate-900', dot: '#0ea5e9' },
+        fuchsia: { label: 'Fuchsia', gradient: 'from-fuchsia-600 via-purple-800 to-slate-950', dot: '#c026d3' },
+        gold:    { label: 'Gold',    gradient: 'from-yellow-500 via-amber-700 to-zinc-900', dot: '#eab308' },
+        slate:   { label: 'Slate',   gradient: 'from-slate-500 via-slate-700 to-slate-950', dot: '#64748b' },
+      };
+
+      const STATUS_STYLES = {
+        'Playing':   'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+        'Completed': 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+        'Backlog':   'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
+        'On Hold':   'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30',
+        'Dropped':   'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+        'Wishlist':  'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30',
+      };
+
+      const CONDITION_OPTIONS = ['New', 'CIB', 'Game in box', 'Loose', 'Box only', 'Manual only'];
+
+      const CONDITION_STYLES = {
+        'New':         'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+        'CIB':         'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30',
+        'Game in box': 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
+        'Loose':       'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+        'Box only':    'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30',
+        'Manual only': 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30',
+      };
+
+      const DEFAULT_OPTIONS = {
+        platform: ['Nintendo Switch 2', 'Nintendo Switch', 'PS5', 'PS4', 'PS3', 'Xbox Series X|S', 'Xbox One', 'Xbox 360', 'SNES / Retro', 'PC', 'Other'],
+        genre: ['Action RPG', 'RPG', 'Action-Adventure', 'Platformer', 'Metroidvania', 'Roguelike', 'Shooter', 'Strategy', 'Simulation', 'Racing', 'Sports', 'Puzzle', 'Horror', 'Fighting', 'Indie'],
+        status: ['Backlog', 'Playing', 'Completed', 'On Hold', 'Dropped', 'Wishlist'],
+        condition: ['New', 'CIB', 'Game in box', 'Loose', 'Box only', 'Manual only'],
+        edition: ['Standard', 'Steelbook', "Collector's", 'Deluxe / GOTY', 'Limited Print', 'Greatest Hits'],
+      };
+
+      const CUSTOM_OPTION_VALUE = '__custom__';
+
+      let customOptions = loadCustomOptions();
+      let modalPhotos = []; // working array of base64 image data URLs in Add/Edit modal
+      let detailPhotoIndex = 0; // active image index in Detail modal carousel
+
+      function loadCustomOptions() {
+        const empty = { platform: [], genre: [], status: [], condition: [], edition: [] };
+        try {
+          const raw = localStorage.getItem(CUSTOM_OPTS_KEY);
+          if (!raw) return empty;
+          const parsed = JSON.parse(raw);
+          Object.keys(empty).forEach(k => {
+            if (Array.isArray(parsed[k])) {
+              empty[k] = parsed[k].map(v => String(v).trim()).filter(Boolean);
+            }
+          });
+          return empty;
+        } catch (e) {
+          return empty;
+        }
+      }
+
+      function saveCustomOptions() {
+        try { localStorage.setItem(CUSTOM_OPTS_KEY, JSON.stringify(customOptions)); } catch (e) { /* ignore */ }
+      }
+
+      function getAllOptions(key) {
+        const defaults = DEFAULT_OPTIONS[key] || [];
+        const customs = customOptions[key] || [];
+        const seen = new Set(defaults.map(v => v.toLowerCase()));
+        const merged = [...defaults];
+        customs.forEach(v => {
+          if (v && !seen.has(v.toLowerCase())) {
+            seen.add(v.toLowerCase());
+            merged.push(v);
+          }
+        });
+        // Also include any values already present on loaded games
+        state.games.forEach(g => {
+          const val = (g[key] || '').trim();
+          if (val && !seen.has(val.toLowerCase())) {
+            seen.add(val.toLowerCase());
+            merged.push(val);
+          }
+        });
+        return merged;
+      }
+
+      function addCustomOptionValue(key, rawValue) {
+        const val = String(rawValue || '').trim();
+        if (!val) return null;
+        const existing = getAllOptions(key).find(o => o.toLowerCase() === val.toLowerCase());
+        if (existing) return existing;
+        if (!customOptions[key]) customOptions[key] = [];
+        customOptions[key].push(val);
+        saveCustomOptions();
+        return val;
+      }
+
+      function populateModalSelect(key, selectedValue = '') {
+        const sel = document.getElementById(`field-${key}`);
+        if (!sel) return;
+        const opts = getAllOptions(key);
+        sel.innerHTML = opts.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('') +
+          `<option value="${CUSTOM_OPTION_VALUE}">+ Add custom...</option>`;
+        if (selectedValue && opts.includes(selectedValue)) {
+          sel.value = selectedValue;
+        } else if (opts.length > 0) {
+          sel.value = opts[0];
+        }
+      }
+
+      function getGamePhotos(game) {
+        if (Array.isArray(game.photos) && game.photos.length > 0) return game.photos.filter(Boolean);
+        if (game.coverData) return [game.coverData];
+        return [];
+      }
+
+      function normalizePhotoUrl(rawUrl) {
+        const u = String(rawUrl || '').trim();
+        if (!u) return '';
+        // Convert Google Drive file share URLs into direct embeddable thumbnail URLs
+        const fileMatch = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+        if (fileMatch) return `https://drive.google.com/thumbnail?id=${fileMatch[1]}&sz=w800`;
+        const idMatch = u.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([a-zA-Z0-9_-]+)/);
+        if (idMatch) return `https://drive.google.com/thumbnail?id=${idMatch[1]}&sz=w800`;
+        return u;
+      }
+
+      const PLATFORM_BADGE = {
+        'PS5': 'bg-blue-600 text-white',
+        'PS4': 'bg-blue-800 text-white',
+        'PS3': 'bg-slate-900 text-white',
+        'Nintendo Switch 2': 'bg-red-600 text-white',
+        'Nintendo Switch': 'bg-red-500 text-white',
+        'Xbox Series X|S': 'bg-emerald-700 text-white',
+        'Xbox One': 'bg-emerald-800 text-white',
+        'Xbox 360': 'bg-lime-600 text-white',
+        'PC': 'bg-slate-800 text-white',
+        'Steam Deck': 'bg-indigo-700 text-white',
+        'SNES / Retro': 'bg-purple-700 text-white',
+        'Mobile': 'bg-teal-600 text-white',
+        'Other': 'bg-zinc-600 text-white',
+      };
+
+      const GENRE_ICONS = {
+        'Action RPG': 'swords',
+        'RPG': 'shield',
+        'Action-Adventure': 'compass',
+        'Platformer': 'arrow-up-circle',
+        'Metroidvania': 'map',
+        'Roguelike': 'flame',
+        'Shooter': 'crosshair',
+        'Strategy': 'crown',
+        'Simulation': 'sprout',
+        'Racing': 'gauge',
+        'Sports': 'trophy',
+        'Puzzle': 'puzzle',
+        'Horror': 'skull',
+        'Fighting': 'zap',
+        'Indie': 'sparkles',
+      };
+
+      function getSampleGames() {
+        const now = Date.now();
+        return [
+          {
+            id: 'sample-elden-ring',
+            title: 'Elden Ring',
+            developer: 'FromSoftware',
+            platform: 'PS5',
+            genre: 'Action RPG',
+            year: 2022,
+            status: 'Completed',
+            format: 'Physical',
+            condition: 'CIB',
+            hours: 112,
+            price: 79.99,
+            rating: 5,
+            favorite: true,
+            theme: 'gold',
+            coverData: '',
+            tags: ['soulslike', 'open-world'],
+            notes: 'Finished main story and explored Limgrave through Mountaintops.',
+            addedAt: now - 86400000 * 6,
+          },
+          {
+            id: 'sample-bg3',
+            title: "Baldur's Gate 3",
+            developer: 'Larian Studios',
+            platform: 'PC',
+            genre: 'RPG',
+            year: 2023,
+            status: 'Playing',
+            format: 'Physical',
+            condition: 'New',
+            edition: 'Deluxe / GOTY',
+            hours: 68.5,
+            price: 79.99,
+            rating: 5,
+            favorite: true,
+            theme: 'crimson',
+            coverData: '',
+            tags: ['crpg', 'co-op', 'story-rich'],
+            notes: 'Halfway through Act 2 with a Paladin build.',
+            addedAt: now - 86400000 * 5,
+          },
+          {
+            id: 'sample-totk',
+            title: 'The Legend of Zelda: Tears of the Kingdom',
+            developer: 'Nintendo EPD',
+            platform: 'Nintendo Switch',
+            genre: 'Action-Adventure',
+            year: 2023,
+            status: 'Completed',
+            format: 'Physical',
+            condition: 'CIB',
+            hours: 94,
+            price: 89.99,
+            rating: 5,
+            favorite: true,
+            theme: 'emerald',
+            coverData: '',
+            tags: ['open-world', 'adventure'],
+            notes: 'Completed all four temples and main finale.',
+            addedAt: now - 86400000 * 4,
+          },
+          {
+            id: 'sample-hades',
+            title: 'Hades',
+            developer: 'Supergiant Games',
+            platform: 'Nintendo Switch',
+            genre: 'Roguelike',
+            year: 2020,
+            status: 'Completed',
+            format: 'Physical',
+            condition: 'Game in box',
+            edition: 'Standard',
+            hours: 46,
+            price: 29.99,
+            rating: 5,
+            favorite: false,
+            theme: 'fuchsia',
+            coverData: '',
+            tags: ['indie', 'action'],
+            notes: 'Reached credits and unlocked several weapon aspects.',
+            addedAt: now - 86400000 * 3,
+          },
+          {
+            id: 'sample-bloodborne',
+            title: 'Bloodborne',
+            developer: 'FromSoftware',
+            platform: 'PS4',
+            genre: 'Action RPG',
+            year: 2015,
+            status: 'Backlog',
+            format: 'Physical',
+            condition: 'CIB',
+            hours: 4,
+            price: 24.99,
+            rating: 0,
+            favorite: false,
+            theme: 'slate',
+            coverData: '',
+            tags: ['soulslike', 'gothic'],
+            notes: 'Picked up used copy—next on the list after BG3.',
+            addedAt: now - 86400000 * 2,
+          },
+          {
+            id: 'sample-stardew',
+            title: 'Stardew Valley',
+            developer: 'ConcernedApe',
+            platform: 'PC',
+            genre: 'Simulation',
+            year: 2016,
+            status: 'On Hold',
+            format: 'Physical',
+            condition: 'Loose',
+            edition: 'Standard',
+            hours: 38,
+            price: 16.99,
+            rating: 4,
+            favorite: false,
+            theme: 'sky',
+            coverData: '',
+            tags: ['cozy', 'indie', 'co-op'],
+            notes: 'Year 2 Autumn farm save ready whenever I want a chill session.',
+            addedAt: now - 86400000 * 1,
+          },
+          {
+            id: 'sample-silksong',
+            title: 'Hollow Knight: Silksong',
+            developer: 'Team Cherry',
+            platform: 'Nintendo Switch 2',
+            genre: 'Metroidvania',
+            year: 2025,
+            status: 'Wishlist',
+            format: 'Physical',
+            condition: 'CIB',
+            edition: 'Standard',
+            hours: 0,
+            price: 49.99,
+            rating: 0,
+            favorite: true,
+            theme: 'amber',
+            coverData: '',
+            tags: ['indie', 'metroidvania'],
+            notes: 'Excited to pick this up on Switch 2.',
+            addedAt: now - 3600000 * 2,
+          },
+          {
+            id: 'sample-expedition33',
+            title: 'Clair Obscur: Expedition 33',
+            developer: 'Sandfall Interactive',
+            platform: 'PS5',
+            genre: 'RPG',
+            year: 2025,
+            status: 'Wishlist',
+            format: 'Physical',
+            condition: 'CIB',
+            hours: 0,
+            price: 69.99,
+            rating: 0,
+            favorite: false,
+            theme: 'indigo',
+            coverData: '',
+            tags: ['turn-based', 'story-rich'],
+            notes: 'Watch for a physical copy sale.',
+            addedAt: now - 3600000,
+          },
+        ];
+      }
+
+      // App State
+      let state = {
+        games: [],
+        activeTab: 'library', // 'library' | 'wishlist' | 'stats'
+        viewMode: 'grid', // 'grid' | 'list'
+        search: '',
+        filterPlatform: '',
+        filterStatus: '',
+        filterGenre: '',
+        filterCondition: '',
+        favoritesOnly: false,
+        sortBy: 'added_desc',
+        visibleLimit: 60,
+      };
+
+      let charts = { platform: null, status: null, genre: null };
+
+      // Storage Helpers
+      function loadGames() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) return parsed.map(g => {
+              const photos = Array.isArray(g.photos) ? g.photos.filter(Boolean) : (g.coverData ? [g.coverData] : []);
+              return {
+                ...g,
+                format: 'Physical',
+                condition: g.condition ? String(g.condition) : 'CIB',
+                edition: g.edition || 'Standard',
+                photos,
+                coverData: photos[0] || '',
+                driveFolderUrl: typeof g.driveFolderUrl === 'string' ? g.driveFolderUrl : '',
+              };
+            });
+          }
+        } catch (e) { /* ignore storage errors */ }
+        return null;
+      }
+
+      function saveGames() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.games));
+        } catch (e) {
+          showToast('Storage full—try smaller cover images or export a backup.', 'error');
+        }
+      }
+
+      function loadTheme() {
+        try {
+          return localStorage.getItem(THEME_KEY) || 'dark';
+        } catch (e) {
+          return 'dark';
+        }
+      }
+
+      function saveTheme(theme) {
+        try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* ignore */ }
+      }
+
+      function isBannerDismissed() {
+        try { return localStorage.getItem(BANNER_KEY) === '1'; } catch (e) { return false; }
+      }
+
+      function dismissBanner() {
+        try { localStorage.setItem(BANNER_KEY, '1'); } catch (e) { /* ignore */ }
+        document.getElementById('sample-banner').classList.add('hidden');
+      }
+
+      // Utilities
+      function uid() {
+        return 'gv-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatCurrency(val) {
+        const num = Number(val) || 0;
+        return '$' + num.toLocaleString(undefined, { minimumFractionDigits: num % 1 !== 0 ? 2 : 0, maximumFractionDigits: 2 });
+      }
+
+      function formatHours(val) {
+        const num = Number(val) || 0;
+        return (num % 1 === 0 ? num : num.toFixed(1)) + 'h';
+      }
+
+      function renderStars(rating, sizeClass = 'w-3.5 h-3.5') {
+        const r = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
+        if (r === 0) return '<span class="text-[11px] text-slate-400">Unrated</span>';
+        let html = '<span class="inline-flex items-center gap-0.5 text-amber-400" title="' + r + ' / 5">';
+        for (let i = 1; i <= 5; i++) {
+          html += `<svg class="${sizeClass} ${i <= r ? 'fill-amber-400 text-amber-400' : 'text-slate-300 dark:text-slate-600'}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+        }
+        return html + '</span>';
+      }
+
+      function coverArtHtml(game, compact = false) {
+        const _photos = getGamePhotos(game);
+        if (_photos.length > 0) {
+          return `<img src="${escapeHtml(_photos[0])}" alt="${escapeHtml(game.title)}" class="w-full h-full object-cover" />`;
+        }
+        const theme = COVER_THEMES[game.theme] || COVER_THEMES.indigo;
+        const iconName = GENRE_ICONS[game.genre] || 'gamepad-2';
+        const initialTitle = escapeHtml(game.title);
+        if (compact) {
+          return `
+            <div class="w-full h-full bg-gradient-to-br ${theme.gradient} relative flex items-center justify-center overflow-hidden">
+              <div class="cover-grid absolute inset-0 opacity-40"></div>
+              <i data-lucide="${iconName}" class="w-5 h-5 text-white/80 relative z-10"></i>
+            </div>`;
+        }
+        return `
+          <div class="w-full h-full bg-gradient-to-br ${theme.gradient} relative flex flex-col justify-between p-3 overflow-hidden select-none">
+            <div class="cover-grid absolute inset-0 opacity-35"></div>
+            <div class="cover-shine absolute inset-0"></div>
+            <div class="relative z-10 flex items-center gap-1 pr-8">
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${PLATFORM_BADGE[game.platform] || 'bg-slate-800 text-white'} shadow-sm truncate">${escapeHtml(game.platform)}</span>
+            </div>
+            <div class="relative z-10 flex flex-col items-center text-center my-auto py-2">
+              <div class="w-11 h-11 rounded-xl bg-white/15 border border-white/20 backdrop-blur-sm flex items-center justify-center mb-2 shadow-inner">
+                <i data-lucide="${iconName}" class="w-5 h-5 text-white"></i>
+              </div>
+              <p class="text-white font-bold text-sm leading-snug line-clamp-2 drop-shadow">${initialTitle}</p>
+            </div>
+            <div class="relative z-10 flex items-center justify-between text-[10px] text-white/80 font-medium gap-1">
+              <span class="truncate">${escapeHtml(game.genre || 'Game')}${game.year ? ' • ' + escapeHtml(game.year) : ''}</span>
+              <span class="shrink-0">${escapeHtml(game.condition || '')}</span>
+            </div>
+          </div>`;
+      }
+
+      // Toast
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const colors = type === 'error'
+          ? 'bg-rose-600 text-white border-rose-500'
+          : type === 'info'
+          ? 'bg-slate-800 text-white border-slate-700'
+          : 'bg-emerald-600 text-white border-emerald-500';
+        const icon = type === 'error' ? 'alert-circle' : type === 'info' ? 'info' : 'check-circle-2';
+        el.className = `toast-enter pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-xl border shadow-xl text-sm font-medium ${colors}`;
+        el.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i><span class="leading-snug">${escapeHtml(message)}</span>`;
+        container.appendChild(el);
+        lucide.createIcons({ attrs: {}, nameAttr: 'data-lucide' });
+        setTimeout(() => {
+          el.style.transition = 'opacity 0.25s, transform 0.25s';
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(8px)';
+          setTimeout(() => el.remove(), 260);
+        }, 3000);
+      }
+
+      // Confirmation Modal
+      function openConfirm({ title, message, actions }) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        const container = document.getElementById('confirm-actions');
+        container.innerHTML = '';
+        actions.forEach(a => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = a.label;
+          btn.className = a.className || 'px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800';
+          btn.addEventListener('click', () => {
+            closeModal('modal-confirm');
+            if (a.onClick) a.onClick();
+          });
+          container.appendChild(btn);
+        });
+        document.getElementById('modal-confirm').classList.remove('hidden');
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+      }
+
+      // Filtering & Sorting
+      function getLibraryGames() {
+        return state.games.filter(g => g.status !== 'Wishlist');
+      }
+
+      function getWishlistGames() {
+        return state.games.filter(g => g.status === 'Wishlist');
+      }
+
+      function getFilteredGames() {
+        const base = state.activeTab === 'wishlist' ? getWishlistGames() : getLibraryGames();
+        const q = state.search.trim().toLowerCase();
+
+        const filtered = base.filter(g => {
+          if (state.filterPlatform && g.platform !== state.filterPlatform) return false;
+          if (state.activeTab === 'library' && state.filterStatus && g.status !== state.filterStatus) return false;
+          if (state.filterGenre && g.genre !== state.filterGenre) return false;
+          if (state.filterCondition && g.condition !== state.filterCondition) return false;
+          if (state.favoritesOnly && !g.favorite) return false;
+          if (q) {
+            const haystack = [g.title, g.developer, g.platform, g.genre, g.notes, (g.tags || []).join(' ')].join(' ').toLowerCase();
+            if (!haystack.includes(q)) return false;
+          }
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          switch (state.sortBy) {
+            case 'title_asc': return a.title.localeCompare(b.title);
+            case 'title_desc': return b.title.localeCompare(a.title);
+            case 'rating_desc': return (Number(b.rating) || 0) - (Number(a.rating) || 0) || a.title.localeCompare(b.title);
+            case 'year_desc': return (Number(b.year) || 0) - (Number(a.year) || 0) || a.title.localeCompare(b.title);
+            case 'year_asc': return (Number(a.year) || 9999) - (Number(b.year) || 9999) || a.title.localeCompare(b.title);
+            case 'hours_desc': return (Number(b.hours) || 0) - (Number(a.hours) || 0) || a.title.localeCompare(b.title);
+            case 'price_desc': return (Number(b.price) || 0) - (Number(a.price) || 0) || a.title.localeCompare(b.title);
+            default: return (b.addedAt || 0) - (a.addedAt || 0);
+          }
+        });
+
+        return filtered;
+      }
+
+      function populateDynamicFilters() {
+        const base = state.activeTab === 'wishlist' ? getWishlistGames() : getLibraryGames();
+        const platforms = [...new Set([...getAllOptions('platform'), ...base.map(g => g.platform).filter(Boolean)])];
+        const genres = [...new Set([...getAllOptions('genre'), ...base.map(g => g.genre).filter(Boolean)])];
+        const statuses = [...new Set([...getAllOptions('status').filter(s => s !== 'Wishlist'), ...base.map(g => g.status).filter(s => s && s !== 'Wishlist')])];
+        const conditions = [...new Set([...getAllOptions('condition'), ...base.map(g => g.condition).filter(Boolean)])];
+
+        const pSel = document.getElementById('filter-platform');
+        const gSel = document.getElementById('filter-genre');
+        const sSel = document.getElementById('filter-status');
+        const cSel = document.getElementById('filter-condition');
+
+        const prevP = state.filterPlatform;
+        const prevG = state.filterGenre;
+        const prevS = state.filterStatus;
+        const prevC = state.filterCondition;
+
+        pSel.innerHTML = '<option value="">All Platforms</option>' + platforms.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+        gSel.innerHTML = '<option value="">All Genres</option>' + genres.map(g => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
+        sSel.innerHTML = '<option value="">All Statuses</option>' + statuses.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+        cSel.innerHTML = '<option value="">All Conditions</option>' + conditions.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+
+        pSel.value = platforms.includes(prevP) ? prevP : '';
+        gSel.value = genres.includes(prevG) ? prevG : '';
+        sSel.value = statuses.includes(prevS) ? prevS : '';
+        cSel.value = conditions.includes(prevC) ? prevC : '';
+        state.filterPlatform = pSel.value;
+        state.filterGenre = gSel.value;
+        state.filterStatus = sSel.value;
+        state.filterCondition = cSel.value;
+      }
+
+      // Rendering
+      function updateNavUI() {
+        document.getElementById('nav-count-library').textContent = getLibraryGames().length;
+        document.getElementById('nav-count-wishlist').textContent = getWishlistGames().length;
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          const isActive = btn.dataset.tab === state.activeTab;
+          btn.classList.toggle('bg-white', isActive);
+          btn.classList.toggle('dark:bg-surface-900', isActive);
+          btn.classList.toggle('text-indigo-600', isActive);
+          btn.classList.toggle('dark:text-indigo-400', isActive);
+          btn.classList.toggle('shadow-sm', isActive);
+          btn.classList.toggle('text-slate-600', !isActive);
+          btn.classList.toggle('dark:text-slate-400', !isActive);
+          btn.classList.toggle('hover:text-slate-900', !isActive);
+          btn.classList.toggle('dark:hover:text-slate-200', !isActive);
+        });
+
+        const viewCol = document.getElementById('view-collection');
+        const viewStats = document.getElementById('view-stats');
+        const kpiStrip = document.getElementById('kpi-strip');
+        const wishHeader = document.getElementById('wishlist-header');
+        const statusFilter = document.getElementById('filter-status');
+
+        if (state.activeTab === 'stats') {
+          viewCol.classList.add('hidden');
+          viewStats.classList.remove('hidden');
+        } else {
+          viewCol.classList.remove('hidden');
+          viewStats.classList.add('hidden');
+          const isWish = state.activeTab === 'wishlist';
+          kpiStrip.classList.toggle('hidden', isWish);
+          wishHeader.classList.toggle('hidden', !isWish);
+          statusFilter.classList.toggle('hidden', isWish);
+        }
+      }
+
+      function renderKPIs() {
+        const lib = getLibraryGames();
+        const playing = lib.filter(g => g.status === 'Playing').length;
+        const completed = lib.filter(g => g.status === 'Completed').length;
+        const backlog = lib.filter(g => g.status === 'Backlog').length;
+        const hours = lib.reduce((acc, g) => acc + (Number(g.hours) || 0), 0);
+        const value = lib.reduce((acc, g) => acc + (Number(g.price) || 0), 0);
+
+        document.getElementById('kpi-total').textContent = lib.length;
+        document.getElementById('kpi-playing').textContent = playing;
+        document.getElementById('kpi-completed').textContent = completed;
+        document.getElementById('kpi-backlog').textContent = backlog;
+        document.getElementById('kpi-hours').textContent = formatHours(hours);
+        document.getElementById('kpi-value').textContent = formatCurrency(value);
+
+        const wish = getWishlistGames();
+        const wishTotal = wish.reduce((acc, g) => acc + (Number(g.price) || 0), 0);
+        document.getElementById('wishlist-total-price').textContent = formatCurrency(wishTotal);
+      }
+
+      function renderCollection() {
+        populateDynamicFilters();
+        const items = getFilteredGames();
+        const gridEl = document.getElementById('games-grid');
+        const listEl = document.getElementById('games-list');
+        const tbody = document.getElementById('games-list-body');
+        const emptyEl = document.getElementById('empty-state');
+
+        const hasFilters = !!(state.search || state.filterPlatform || (state.activeTab === 'library' && state.filterStatus) || state.filterGenre || state.filterCondition || state.favoritesOnly);
+        document.getElementById('btn-reset-filters').classList.toggle('hidden', !hasFilters);
+        document.getElementById('btn-clear-search').classList.toggle('hidden', !state.search);
+
+        const favBtn = document.getElementById('btn-filter-favorites');
+        favBtn.classList.toggle('border-rose-400', state.favoritesOnly);
+        favBtn.classList.toggle('bg-rose-50', state.favoritesOnly);
+        favBtn.classList.toggle('dark:bg-rose-950/40', state.favoritesOnly);
+        favBtn.classList.toggle('text-rose-600', state.favoritesOnly);
+        favBtn.classList.toggle('dark:text-rose-300', state.favoritesOnly);
+
+        const gridBtn = document.getElementById('btn-view-grid');
+        const listBtn = document.getElementById('btn-view-list');
+        gridBtn.classList.toggle('bg-white', state.viewMode === 'grid');
+        gridBtn.classList.toggle('dark:bg-surface-900', state.viewMode === 'grid');
+        gridBtn.classList.toggle('text-indigo-600', state.viewMode === 'grid');
+        gridBtn.classList.toggle('shadow-sm', state.viewMode === 'grid');
+        listBtn.classList.toggle('bg-white', state.viewMode === 'list');
+        listBtn.classList.toggle('dark:bg-surface-900', state.viewMode === 'list');
+        listBtn.classList.toggle('text-indigo-600', state.viewMode === 'list');
+        listBtn.classList.toggle('shadow-sm', state.viewMode === 'list');
+
+        const displayItems = items.slice(0, state.visibleLimit);
+        const remaining = items.length - displayItems.length;
+        const pagBar = document.getElementById('pagination-bar');
+        if (remaining > 0) {
+          pagBar.classList.remove('hidden');
+          document.getElementById('btn-show-more').textContent = `Show ${Math.min(60, remaining)} more (${remaining} left)`;
+        } else {
+          pagBar.classList.add('hidden');
+        }
+        document.getElementById('results-count').textContent = items.length > displayItems.length
+          ? `Showing ${displayItems.length} of ${items.length} games`
+          : `Showing ${items.length} ${items.length === 1 ? 'game' : 'games'}`;
+
+        if (items.length === 0) {
+          gridEl.classList.add('hidden');
+          listEl.classList.add('hidden');
+          emptyEl.classList.remove('hidden');
+          document.getElementById('empty-title').textContent = hasFilters ? 'No matching games' : (state.activeTab === 'wishlist' ? 'Your wishlist is empty' : 'Your library is empty');
+          document.getElementById('empty-subtitle').textContent = hasFilters ? 'Try adjusting your search query or clearing active filters.' : 'Add your first game to start building your catalog.';
+          document.getElementById('btn-empty-reset').classList.toggle('hidden', !hasFilters);
+          lucide.createIcons();
+          return;
+        }
+
+        emptyEl.classList.add('hidden');
+
+        if (state.viewMode === 'grid') {
+          gridEl.classList.remove('hidden');
+          listEl.classList.add('hidden');
+          gridEl.innerHTML = displayItems.map(g => {
+            const statusCls = STATUS_STYLES[g.status] || 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30';
+            return `
+              <article data-game-id="${escapeHtml(g.id)}" class="game-card group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-surface-900 overflow-hidden flex flex-col hover:border-indigo-400/70 dark:hover:border-indigo-500/60 hover:shadow-xl hover:shadow-indigo-500/5 transition-all duration-200 cursor-pointer">
+                <div class="aspect-[3/4] relative overflow-hidden bg-slate-900">
+                  ${coverArtHtml(g, false)}
+                  ${getGamePhotos(g).length > 0 ? `<span class="absolute top-2.5 left-2.5 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${PLATFORM_BADGE[g.platform] || 'bg-slate-800 text-white'} shadow truncate max-w-[68%]">${escapeHtml(g.platform)}</span>` : ''}
+                  ${getGamePhotos(g).length > 1 ? `<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md bg-slate-950/70 backdrop-blur-sm text-white text-[10px] font-semibold inline-flex items-center gap-1 shadow"><i data-lucide="images" class="w-3 h-3"></i>${getGamePhotos(g).length}</span>` : ''}
+                  <button data-action="fav" data-id="${escapeHtml(g.id)}" class="absolute top-2 right-2 p-1.5 rounded-full bg-slate-950/55 hover:bg-slate-950/80 backdrop-blur-sm text-white transition-transform active:scale-90" title="${g.favorite ? 'Remove favorite' : 'Mark favorite'}" aria-label="Toggle favorite">
+                    <svg class="w-4 h-4 ${g.favorite ? 'fill-rose-500 text-rose-500' : 'text-white/80'}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                  </button>
+                </div>
+                <div class="p-3 flex flex-col flex-1 gap-2">
+                  <div class="min-w-0">
+                    <h3 class="font-semibold text-sm leading-snug line-clamp-2 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">${escapeHtml(g.title)}</h3>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${escapeHtml(g.developer || g.genre || '—')}</p>
+                  </div>
+                  <div class="mt-auto space-y-2">
+                    <div class="flex items-center justify-between gap-1.5">
+                      <span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ${statusCls}">${escapeHtml(g.status)}</span>
+                      <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">${g.status === 'Wishlist' ? formatCurrency(g.price) : formatHours(g.hours)}</span>
+                    </div>
+                    <div class="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-800/80">
+                      ${renderStars(g.rating, 'w-3 h-3')}
+                      ${g.status === 'Wishlist'
+                        ? `<button data-action="move-library" data-id="${escapeHtml(g.id)}" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Own it</button>`
+                        : `<button data-action="plus-hour" data-id="${escapeHtml(g.id)}" class="text-[11px] font-semibold text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 px-1.5 py-0.5 rounded hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition-colors" title="Log +1 hour">+1h</button>`
+                      }
+                    </div>
+                  </div>
+                </div>
+              </article>`;
+          }).join('');
+        } else {
+          gridEl.classList.add('hidden');
+          listEl.classList.remove('hidden');
+          tbody.innerHTML = displayItems.map(g => {
+            const statusCls = STATUS_STYLES[g.status] || 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30';
+            return `
+              <tr data-game-id="${escapeHtml(g.id)}" class="game-row hover:bg-slate-50 dark:hover:bg-surface-800/60 transition-colors cursor-pointer">
+                <td class="py-2.5 px-4">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-12 rounded-lg overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700">${coverArtHtml(g, true)}</div>
+                    <div class="min-w-0">
+                      <div class="font-semibold text-slate-900 dark:text-slate-100 truncate flex items-center gap-1.5">
+                        <span class="truncate">${escapeHtml(g.title)}</span>
+                        ${g.favorite ? '<span class="text-rose-500 text-xs" title="Favorite">♥</span>' : ''}
+                      </div>
+                      <div class="text-xs text-slate-500 dark:text-slate-400 truncate">${escapeHtml(g.developer || '—')}${g.year ? ' • ' + escapeHtml(g.year) : ''}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="py-2.5 px-3 whitespace-nowrap">
+                  <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${PLATFORM_BADGE[g.platform] || 'bg-slate-700 text-white'}">${escapeHtml(g.platform)}</span>
+                </td>
+                <td class="py-2.5 px-3 whitespace-nowrap">
+                  <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${statusCls}">${escapeHtml(g.status)}</span>
+                </td>
+                <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold ${CONDITION_STYLES[g.condition] || CONDITION_STYLES.CIB}">${escapeHtml(g.condition || 'CIB')}</span></td>
+                <td class="py-2.5 px-3 text-right font-medium whitespace-nowrap">${formatHours(g.hours)}</td>
+                <td class="py-2.5 px-3 text-center whitespace-nowrap">${renderStars(g.rating, 'w-3.5 h-3.5')}</td>
+                <td class="py-2.5 px-3 text-right font-medium whitespace-nowrap">${formatCurrency(g.price)}</td>
+                <td class="py-2.5 px-4 text-right whitespace-nowrap">
+                  <div class="inline-flex items-center gap-1">
+                    ${g.status === 'Wishlist' ? `<button data-action="move-library" data-id="${escapeHtml(g.id)}" class="p-1.5 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50" title="Move to Library"><i data-lucide="arrow-right-circle" class="w-4 h-4"></i></button>` : ''}
+                    <button data-action="edit" data-id="${escapeHtml(g.id)}" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                    <button data-action="delete" data-id="${escapeHtml(g.id)}" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </div>
+                </td>
+              </tr>`;
+          }).join('');
+        }
+
+        lucide.createIcons();
+      }
+
+      // Stats & Charts
+      function destroyCharts() {
+        Object.keys(charts).forEach(k => {
+          if (charts[k]) { charts[k].destroy(); charts[k] = null; }
+        });
+      }
+
+      function renderStats() {
+        const lib = getLibraryGames();
+        const total = lib.length;
+        const completed = lib.filter(g => g.status === 'Completed').length;
+        const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+        document.getElementById('stat-completion-rate').textContent = pct + '%';
+        document.getElementById('stat-completion-detail').textContent = `${completed} of ${total} games beaten`;
+
+        const rated = lib.filter(g => Number(g.rating) > 0);
+        const avgRating = rated.length > 0 ? (rated.reduce((s, g) => s + Number(g.rating), 0) / rated.length).toFixed(1) : '—';
+        document.getElementById('stat-avg-rating').textContent = avgRating === '—' ? '—' : `${avgRating} / 5`;
+        document.getElementById('stat-rated-count').textContent = `${rated.length} rated ${rated.length === 1 ? 'title' : 'titles'}`;
+
+        const sealedCount = lib.filter(g => g.condition === 'New').length;
+        const cibCount = lib.filter(g => g.condition === 'CIB').length;
+        const partialCount = lib.filter(g => ['Game in box', 'Loose', 'Box only', 'Manual only'].includes(g.condition)).length;
+        document.getElementById('stat-condition-split').textContent = `${sealedCount} / ${cibCount}`;
+        document.getElementById('stat-condition-detail').textContent = `${partialCount} partial or loose ${partialCount === 1 ? 'item' : 'items'}`;
+
+        const topGame = [...lib].sort((a, b) => (Number(b.hours) || 0) - (Number(a.hours) || 0))[0];
+        if (topGame && Number(topGame.hours) > 0) {
+          document.getElementById('stat-most-played').textContent = topGame.title;
+          document.getElementById('stat-most-played-hours').textContent = `${formatHours(topGame.hours)} logged on ${topGame.platform}`;
+        } else {
+          document.getElementById('stat-most-played').textContent = '—';
+          document.getElementById('stat-most-played-hours').textContent = 'No hours logged yet';
+        }
+
+        // Group data
+        const platformMap = {};
+        const statusMap = { Playing: 0, Completed: 0, Backlog: 0, 'On Hold': 0, Dropped: 0 };
+        const genreMap = {};
+
+        lib.forEach(g => {
+          const p = g.platform || 'Other';
+          if (!platformMap[p]) platformMap[p] = { count: 0, completed: 0, hours: 0, spend: 0 };
+          platformMap[p].count += 1;
+          if (g.status === 'Completed') platformMap[p].completed += 1;
+          platformMap[p].hours += Number(g.hours) || 0;
+          platformMap[p].spend += Number(g.price) || 0;
+
+          if (g.status) statusMap[g.status] = (statusMap[g.status] || 0) + 1;
+
+          const ge = g.genre || 'Other';
+          if (!genreMap[ge]) genreMap[ge] = { count: 0, hours: 0 };
+          genreMap[ge].count += 1;
+          genreMap[ge].hours += Number(g.hours) || 0;
+        });
+
+        // Platform table
+        const sortedPlatforms = Object.entries(platformMap).sort((a, b) => b[1].count - a[1].count);
+        const ptbody = document.getElementById('stats-platform-tbody');
+        if (sortedPlatforms.length === 0) {
+          ptbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400">No owned games yet.</td></tr>';
+        } else {
+          ptbody.innerHTML = sortedPlatforms.map(([name, d]) => `
+            <tr>
+              <td class="py-2.5 pr-4 font-medium"><span class="px-2 py-0.5 rounded text-xs font-semibold ${PLATFORM_BADGE[name] || 'bg-slate-700 text-white'}">${escapeHtml(name)}</span></td>
+              <td class="py-2.5 px-4 text-right">${d.count}</td>
+              <td class="py-2.5 px-4 text-right">${d.completed}</td>
+              <td class="py-2.5 px-4 text-right">${formatHours(d.hours)}</td>
+              <td class="py-2.5 pl-4 text-right font-medium">${formatCurrency(d.spend)}</td>
+            </tr>`).join('');
+        }
+
+        // Charts
+        if (typeof Chart === 'undefined') return;
+        destroyCharts();
+
+        const isDark = document.documentElement.classList.contains('dark');
+        const textColor = isDark ? '#cbd5e1' : '#334155';
+        const gridColor = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(100,116,139,0.15)';
+
+        // 1. Platform Chart
+        charts.platform = new Chart(document.getElementById('chart-platform'), {
+          type: 'bar',
+          data: {
+            labels: sortedPlatforms.slice(0, 12).map(([k]) => k),
+            datasets: [{
+              label: 'Games',
+              data: sortedPlatforms.slice(0, 12).map(([, v]) => v.count),
+              backgroundColor: ['#6366f1', '#8b5cf6', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#64748b'],
+              borderRadius: 8,
+              maxBarThickness: 36,
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { beginAtZero: true, ticks: { stepSize: 1, color: textColor }, grid: { color: gridColor } },
+              y: { ticks: { color: textColor }, grid: { display: false } }
+            }
+          }
+        });
+
+        // 2. Status Chart
+        const statusEntries = Object.entries(statusMap).filter(([, v]) => v > 0);
+        const statusColors = {
+          'Playing': '#10b981',
+          'Completed': '#f59e0b',
+          'Backlog': '#0ea5e9',
+          'On Hold': '#8b5cf6',
+          'Dropped': '#f43f5e',
+        };
+        charts.status = new Chart(document.getElementById('chart-status'), {
+          type: 'doughnut',
+          data: {
+            labels: statusEntries.length ? statusEntries.map(([k]) => k) : ['No Data'],
+            datasets: [{
+              data: statusEntries.length ? statusEntries.map(([, v]) => v) : [1],
+              backgroundColor: statusEntries.length ? statusEntries.map(([k]) => statusColors[k] || '#6366f1') : [isDark ? '#1e293b' : '#e2e8f0'],
+              borderWidth: 2,
+              borderColor: isDark ? '#0d1018' : '#ffffff',
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: {
+              legend: { position: 'bottom', labels: { color: textColor, padding: 14, usePointStyle: true } }
+            }
+          }
+        });
+
+        // 3. Genre Hours & Count
+        const sortedGenres = Object.entries(genreMap).sort((a, b) => b[1].hours - a[1].hours).slice(0, 8);
+        charts.genre = new Chart(document.getElementById('chart-genre'), {
+          type: 'bar',
+          data: {
+            labels: sortedGenres.map(([k]) => k),
+            datasets: [
+              {
+                label: 'Hours Logged',
+                data: sortedGenres.map(([, v]) => v.hours),
+                backgroundColor: '#6366f1',
+                borderRadius: 6,
+                yAxisID: 'y',
+              },
+              {
+                label: 'Game Count',
+                data: sortedGenres.map(([, v]) => v.count),
+                backgroundColor: '#10b981',
+                borderRadius: 6,
+                yAxisID: 'y1',
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'top', labels: { color: textColor, usePointStyle: true } }
+            },
+            scales: {
+              x: { ticks: { color: textColor }, grid: { display: false } },
+              y: { beginAtZero: true, position: 'left', ticks: { color: textColor }, grid: { color: gridColor }, title: { display: true, text: 'Hours', color: textColor } },
+              y1: { beginAtZero: true, position: 'right', ticks: { stepSize: 1, color: textColor }, grid: { drawOnChartArea: false }, title: { display: true, text: 'Games', color: textColor } }
+            }
+          }
+        });
+      }
+
+      function renderAll() {
+        updateNavUI();
+        renderKPIs();
+        if (state.activeTab === 'stats') {
+          renderStats();
+        } else {
+          renderCollection();
+        }
+        lucide.createIcons();
+      }
+
+      // Rating Input in Modal
+      function renderRatingInput(value) {
+        const container = document.getElementById('field-rating-stars');
+        document.getElementById('field-rating').value = value;
+        container.innerHTML = '';
+        for (let i = 1; i <= 5; i++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'p-1 rounded hover:scale-110 transition-transform';
+          btn.title = `${i} star${i > 1 ? 's' : ''}`;
+          btn.innerHTML = `<svg class="w-6 h-6 ${i <= value ? 'fill-amber-400 text-amber-400' : 'text-slate-300 dark:text-slate-600'}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+          btn.addEventListener('click', () => renderRatingInput(value === i ? 0 : i));
+          container.appendChild(btn);
+        }
+        const label = document.createElement('span');
+        label.className = 'ml-1.5 text-xs text-slate-500 dark:text-slate-400';
+        label.textContent = value > 0 ? `${value}/5` : 'None';
+        container.appendChild(label);
+      }
+
+      function renderCoverPreview() {
+        const thumb = document.getElementById('cover-preview-thumb');
+        const themeKey = document.getElementById('field-theme').value || 'indigo';
+        const removeBtn = document.getElementById('btn-remove-cover');
+        const countEl = document.getElementById('modal-photo-count');
+        const stripWrap = document.getElementById('modal-photos-strip');
+        const stripList = document.getElementById('modal-photos-list');
+
+        if (modalPhotos.length > 0) {
+          thumb.innerHTML = `<img src="${escapeHtml(modalPhotos[0])}" alt="Cover preview" class="w-full h-full object-cover" />`;
+          removeBtn.classList.remove('hidden');
+          countEl.classList.remove('hidden');
+          countEl.textContent = `${modalPhotos.length} ${modalPhotos.length === 1 ? 'photo' : 'photos'} attached`;
+          stripWrap.classList.remove('hidden');
+          stripList.innerHTML = modalPhotos.map((src, idx) => `
+            <div class="relative group w-14 h-18 aspect-[3/4] rounded-lg overflow-hidden shrink-0 border-2 ${idx === 0 ? 'border-indigo-500 ring-2 ring-indigo-500/25' : 'border-slate-300 dark:border-slate-600'}">
+              <img src="${escapeHtml(src)}" alt="Photo ${idx + 1}" data-photo-cover="${idx}" class="w-full h-full object-cover cursor-pointer" title="${idx === 0 ? 'Cover photo' : 'Click to set as cover'}" />
+              ${idx === 0 ? '<span class="absolute bottom-0 inset-x-0 bg-indigo-600/90 text-white text-[9px] font-bold text-center py-0.5 leading-none">COVER</span>' : ''}
+              <button type="button" data-photo-remove="${idx}" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-slate-950/75 hover:bg-rose-600 text-white flex items-center justify-center text-[10px] leading-none opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity" title="Remove photo">&times;</button>
+            </div>`).join('');
+          stripList.querySelectorAll('[data-photo-cover]').forEach(img => {
+            img.addEventListener('click', () => {
+              const i = Number(img.dataset.photoCover);
+              if (i > 0) {
+                const [picked] = modalPhotos.splice(i, 1);
+                modalPhotos.unshift(picked);
+                renderCoverPreview();
+              }
+            });
+          });
+          stripList.querySelectorAll('[data-photo-remove]').forEach(btn => {
+            btn.addEventListener('click', e => {
+              e.stopPropagation();
+              const i = Number(btn.dataset.photoRemove);
+              modalPhotos.splice(i, 1);
+              renderCoverPreview();
+            });
+          });
+        } else {
+          const theme = COVER_THEMES[themeKey] || COVER_THEMES.indigo;
+          thumb.innerHTML = `<div class="w-full h-full bg-gradient-to-br ${theme.gradient} flex flex-col items-center justify-center p-2 text-white/90 text-center gap-1"><i data-lucide="camera" class="w-6 h-6 opacity-90"></i><span class="text-[11px] font-semibold leading-tight">Click or drop photos</span></div>`;
+          removeBtn.classList.add('hidden');
+          countEl.classList.add('hidden');
+          stripWrap.classList.add('hidden');
+          stripList.innerHTML = '';
+        }
+        lucide.createIcons();
+        document.querySelectorAll('.theme-swatch').forEach(btn => {
+          const active = btn.dataset.theme === themeKey;
+          btn.classList.toggle('ring-2', active);
+          btn.classList.toggle('ring-offset-2', active);
+          btn.classList.toggle('ring-indigo-500', active);
+          btn.classList.toggle('dark:ring-offset-surface-900', active);
+        });
+      }
+
+      function initThemeSwatches() {
+        const wrap = document.getElementById('cover-theme-swatches');
+        wrap.innerHTML = '';
+        Object.entries(COVER_THEMES).forEach(([key, val]) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.theme = key;
+          btn.title = val.label;
+          btn.className = 'theme-swatch w-7 h-7 rounded-full transition-transform hover:scale-110 border border-white/30 shadow-sm';
+          btn.style.background = val.dot;
+          btn.addEventListener('click', () => {
+            document.getElementById('field-theme').value = key;
+            renderCoverPreview();
+          });
+          wrap.appendChild(btn);
+        });
+      }
+
+      // Open Add / Edit Modal
+      function openGameModal(game = null) {
+        document.getElementById('error-title').classList.add('hidden');
+        document.getElementById('modal-game-title').textContent = game ? 'Edit Game' : 'Add Game';
+        document.getElementById('field-id').value = game ? game.id : '';
+        document.getElementById('field-title').value = game ? game.title : '';
+        document.getElementById('field-developer').value = game ? (game.developer || '') : '';
+        ['platform', 'genre', 'status', 'condition', 'edition'].forEach(k => {
+          document.getElementById(`custom-wrap-${k}`).classList.add('hidden');
+          document.getElementById(`custom-input-${k}`).value = '';
+        });
+        populateModalSelect('platform', game ? game.platform : 'Nintendo Switch 2');
+        populateModalSelect('genre', game ? (game.genre || 'Action RPG') : 'Action RPG');
+        document.getElementById('field-year').value = game && game.year ? game.year : '';
+        populateModalSelect('status', game ? game.status : (state.activeTab === 'wishlist' ? 'Wishlist' : 'Backlog'));
+        populateModalSelect('condition', game ? (game.condition || 'CIB') : 'CIB');
+        populateModalSelect('edition', game ? (game.edition || 'Standard') : 'Standard');
+        document.getElementById('field-hours').value = game ? (game.hours ?? 0) : '';
+        document.getElementById('field-price').value = game ? (game.price ?? '') : '';
+        document.getElementById('field-tags').value = game && Array.isArray(game.tags) ? game.tags.join(', ') : '';
+        document.getElementById('field-favorite').checked = game ? !!game.favorite : false;
+        document.getElementById('field-notes').value = game ? (game.notes || '') : '';
+        document.getElementById('field-theme').value = game ? (game.theme || 'indigo') : 'indigo';
+        modalPhotos = game ? [...getGamePhotos(game)] : [];
+        document.getElementById('field-cover-upload').value = '';
+        document.getElementById('field-photo-url').value = '';
+        document.getElementById('field-drive-folder').value = game ? (game.driveFolderUrl || '') : '';
+
+        renderRatingInput(game ? (Number(game.rating) || 0) : 0);
+        renderCoverPreview();
+
+        document.getElementById('modal-game').classList.remove('hidden');
+        setTimeout(() => document.getElementById('field-title').focus(), 60);
+      }
+
+      // Open Detail Modal
+      function openDetailModal(id, keepIndex = false) {
+        const g = state.games.find(x => x.id === id);
+        if (!g) return;
+        const photos = getGamePhotos(g);
+        if (!keepIndex) detailPhotoIndex = 0;
+        if (detailPhotoIndex >= photos.length) detailPhotoIndex = 0;
+        const activePhoto = photos[detailPhotoIndex] || '';
+        const statusCls = STATUS_STYLES[g.status] || 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30';
+        const content = document.getElementById('detail-content');
+        const galleryHtml = photos.length > 0
+          ? `<div class="relative w-full aspect-[3/4] rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-700 bg-slate-900">
+               <img src="${escapeHtml(activePhoto)}" alt="${escapeHtml(g.title)} photo ${detailPhotoIndex + 1}" class="w-full h-full object-cover" />
+               ${photos.length > 1 ? `
+                 <button type="button" data-gallery-step="-1" class="absolute left-1.5 top-1/2 -translate-y-1/2 p-1 rounded-full bg-slate-950/65 hover:bg-slate-950/90 text-white" title="Previous photo"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                 <button type="button" data-gallery-step="1" class="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 rounded-full bg-slate-950/65 hover:bg-slate-950/90 text-white" title="Next photo"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                 <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-slate-950/70 text-white text-[10px] font-semibold">${detailPhotoIndex + 1}/${photos.length}</span>
+               ` : ''}
+             </div>
+             ${photos.length > 1 ? `
+               <div class="flex gap-1.5 mt-2 overflow-x-auto pb-0.5 justify-center sm:justify-start">
+                 ${photos.map((p, idx) => `<button type="button" data-gallery-index="${idx}" class="w-9 h-12 rounded-md overflow-hidden shrink-0 border-2 ${idx === detailPhotoIndex ? 'border-indigo-500' : 'border-transparent opacity-65 hover:opacity-100'}"><img src="${escapeHtml(p)}" class="w-full h-full object-cover" alt="Thumbnail ${idx + 1}" /></button>`).join('')}
+               </div>` : ''}`
+          : `<div class="w-36 sm:w-40 aspect-[3/4] rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-700">${coverArtHtml(g, false)}</div>`;
+
+        content.innerHTML = `
+          <div class="relative">
+            <button data-close-modal="modal-detail" class="absolute top-3 right-3 z-20 p-1.5 rounded-full bg-slate-950/60 hover:bg-slate-950/85 text-white backdrop-blur-sm">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+            <div class="flex flex-col sm:flex-row gap-5 p-5">
+              <div class="w-40 sm:w-44 shrink-0 mx-auto sm:mx-0">
+                ${galleryHtml}
+              </div>
+              <div class="flex-1 min-w-0 flex flex-col justify-between gap-4">
+                <div>
+                  <div class="flex flex-wrap items-center gap-1.5 mb-2">
+                    <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${PLATFORM_BADGE[g.platform] || 'bg-slate-700 text-white'}">${escapeHtml(g.platform)}</span>
+                    <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${statusCls}">${escapeHtml(g.status)}</span>
+                    ${g.favorite ? '<span class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 text-[11px] font-semibold">♥ Favorite</span>' : ''}
+                  </div>
+                  <h2 class="text-xl font-bold tracking-tight leading-snug">${escapeHtml(g.title)}</h2>
+                  <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(g.developer || 'Unknown Developer')}${g.year ? ' • ' + escapeHtml(g.year) : ''}</p>
+                  <div class="mt-3">${renderStars(g.rating, 'w-4 h-4')}</div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 text-xs">
+                  <div class="rounded-xl bg-slate-50 dark:bg-surface-800 p-2.5">
+                    <span class="text-slate-400 block">Genre</span>
+                    <span class="font-semibold">${escapeHtml(g.genre || '—')}</span>
+                  </div>
+                  <div class="rounded-xl bg-slate-50 dark:bg-surface-800 p-2.5">
+                    <span class="text-slate-400 block">Condition / Edition</span>
+                    <span class="font-semibold">${escapeHtml(g.condition || 'CIB')}${g.edition ? ' • ' + escapeHtml(g.edition) : ''}</span>
+                  </div>
+                  <div class="rounded-xl bg-slate-50 dark:bg-surface-800 p-2.5">
+                    <span class="text-slate-400 block">Hours Played</span>
+                    <span class="font-semibold">${formatHours(g.hours)}</span>
+                  </div>
+                  <div class="rounded-xl bg-slate-50 dark:bg-surface-800 p-2.5">
+                    <span class="text-slate-400 block">Price</span>
+                    <span class="font-semibold">${formatCurrency(g.price)}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Controls -->
+            <div class="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-surface-800/40 flex flex-wrap items-center justify-between gap-2.5">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-medium text-slate-500 dark:text-slate-400 mr-1">Log Hours:</span>
+                <button data-detail-hours="-1" data-id="${escapeHtml(g.id)}" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold">-1h</button>
+                <button data-detail-hours="1" data-id="${escapeHtml(g.id)}" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold">+1h</button>
+                <button data-detail-hours="5" data-id="${escapeHtml(g.id)}" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold">+5h</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <select id="detail-quick-status" data-id="${escapeHtml(g.id)}" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-surface-800 text-xs font-medium">
+                  ${getAllOptions('status').map(s => `<option value="${escapeHtml(s)}" ${g.status === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            ${(g.tags && g.tags.length > 0) || g.notes ? `
+              <div class="px-5 py-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                ${g.tags && g.tags.length > 0 ? `
+                  <div class="flex flex-wrap gap-1.5">
+                    ${g.tags.map(t => `<span class="px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-surface-800 text-slate-600 dark:text-slate-300 text-xs font-medium">#${escapeHtml(t)}</span>`).join('')}
+                  </div>` : ''}
+                ${g.notes ? `<p class="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-line leading-relaxed">${escapeHtml(g.notes)}</p>` : ''}
+              </div>` : ''}
+
+            <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <button data-detail-action="delete" data-id="${escapeHtml(g.id)}" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 inline-flex items-center gap-1.5">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Delete
+                </button>
+                <button data-detail-action="duplicate" data-id="${escapeHtml(g.id)}" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-1.5">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i> Duplicate
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+                ${g.driveFolderUrl ? `<a href="${escapeHtml(g.driveFolderUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-semibold inline-flex items-center gap-1.5"><i data-lucide="folder-open" class="w-3.5 h-3.5"></i> Drive Folder</a>` : ''}
+                <button data-detail-action="edit" data-id="${escapeHtml(g.id)}" class="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold inline-flex items-center gap-1.5">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Edit Game
+                </button>
+              </div>
+            </div>
+          </div>`;
+
+        document.getElementById('modal-detail').classList.remove('hidden');
+        lucide.createIcons();
+
+        // Bind modal-local events
+        content.querySelectorAll('[data-close-modal]').forEach(b => b.addEventListener('click', () => closeModal(b.dataset.closeModal)));
+        content.querySelectorAll('[data-gallery-step]').forEach(b => {
+          b.addEventListener('click', () => {
+            const step = Number(b.dataset.galleryStep);
+            detailPhotoIndex = (detailPhotoIndex + step + photos.length) % photos.length;
+            openDetailModal(g.id, true);
+          });
+        });
+        content.querySelectorAll('[data-gallery-index]').forEach(b => {
+          b.addEventListener('click', () => {
+            detailPhotoIndex = Number(b.dataset.galleryIndex);
+            openDetailModal(g.id, true);
+          });
+        });
+        content.querySelectorAll('[data-detail-hours]').forEach(b => {
+          b.addEventListener('click', () => {
+            const delta = Number(b.dataset.detailHours);
+            g.hours = Math.max(0, Math.round(((Number(g.hours) || 0) + delta) * 10) / 10);
+            saveGames();
+            renderAll();
+            openDetailModal(g.id);
+          });
+        });
+        const statusSel = content.querySelector('#detail-quick-status');
+        statusSel.addEventListener('change', () => {
+          g.status = statusSel.value;
+          saveGames();
+          renderAll();
+          openDetailModal(g.id);
+          showToast(`Moved "${g.title}" to ${g.status}`, 'info');
+        });
+        content.querySelector('[data-detail-action="edit"]').addEventListener('click', () => {
+          closeModal('modal-detail');
+          openGameModal(g);
+        });
+        content.querySelector('[data-detail-action="duplicate"]').addEventListener('click', () => {
+          const copy = { ...g, id: uid(), title: g.title + ' (Copy)', photos: [...getGamePhotos(g)], addedAt: Date.now() };
+          state.games.unshift(copy);
+          saveGames();
+          closeModal('modal-detail');
+          renderAll();
+          showToast(`Duplicated "${g.title}"`);
+        });
+        content.querySelector('[data-detail-action="delete"]').addEventListener('click', () => {
+          confirmDeleteGame(g.id, true);
+        });
+      }
+
+      function confirmDeleteGame(id, closeDetail = false) {
+        const g = state.games.find(x => x.id === id);
+        if (!g) return;
+        openConfirm({
+          title: 'Delete game?',
+          message: `Remove "${g.title}" (${g.platform}) from your collection? This cannot be undone.`,
+          actions: [
+            { label: 'Cancel' },
+            {
+              label: 'Delete',
+              className: 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold',
+              onClick: () => {
+                state.games = state.games.filter(x => x.id !== id);
+                saveGames();
+                if (closeDetail) closeModal('modal-detail');
+                renderAll();
+                showToast(`Removed "${g.title}"`, 'info');
+              }
+            }
+          ]
+        });
+      }
+
+      // Export / Import
+      function triggerDownload(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportJSON() {
+        const stamp = new Date().toISOString().slice(0, 10);
+        triggerDownload(`gamevault-backup-${stamp}.json`, JSON.stringify(state.games, null, 2), 'application/json');
+        showToast('Exported JSON backup');
+      }
+
+      function exportCSV() {
+        const headers = ['Title', 'Developer', 'Platform', 'Genre', 'Year', 'Status', 'Condition', 'Edition', 'Hours', 'Price', 'Rating', 'Favorite', 'Tags', 'Notes'];
+        const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const rows = state.games.map(g => [
+          g.title, g.developer, g.platform, g.genre, g.year, g.status, g.condition, g.edition || 'Standard',
+          g.hours, g.price, g.rating, g.favorite ? 'Yes' : 'No', (g.tags || []).join('; '), g.notes
+        ].map(esc).join(','));
+        const csv = [headers.join(','), ...rows].join('\n');
+        const stamp = new Date().toISOString().slice(0, 10);
+        triggerDownload(`gamevault-collection-${stamp}.csv`, csv, 'text/csv;charset=utf-8');
+        showToast('Exported CSV spreadsheet');
+      }
+
+      function handleImportFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!Array.isArray(parsed)) throw new Error('Expected a JSON array');
+            const clean = parsed
+              .filter(item => item && typeof item.title === 'string' && item.title.trim())
+              .map(item => ({
+                id: item.id || uid(),
+                title: String(item.title).trim(),
+                developer: String(item.developer || '').trim(),
+                platform: String(item.platform || 'PC'),
+                genre: String(item.genre || 'Indie'),
+                year: item.year ? Number(item.year) : '',
+                status: item.status ? String(item.status).trim() : 'Backlog',
+                format: 'Physical',
+                condition: item.condition ? String(item.condition) : 'CIB',
+                edition: String(item.edition || 'Standard'),
+                hours: Math.max(0, Number(item.hours) || 0),
+                price: Math.max(0, Number(item.price) || 0),
+                rating: Math.max(0, Math.min(5, Number(item.rating) || 0)),
+                favorite: !!item.favorite,
+                theme: COVER_THEMES[item.theme] ? item.theme : 'indigo',
+                photos: Array.isArray(item.photos) ? item.photos.filter(p => typeof p === 'string') : (typeof item.coverData === 'string' && item.coverData ? [item.coverData] : []),
+                coverData: (Array.isArray(item.photos) && item.photos[0]) || (typeof item.coverData === 'string' ? item.coverData : ''),
+                driveFolderUrl: typeof item.driveFolderUrl === 'string' ? item.driveFolderUrl : '',
+                tags: Array.isArray(item.tags) ? item.tags.map(t => String(t).trim()).filter(Boolean) : [],
+                notes: String(item.notes || ''),
+                addedAt: Number(item.addedAt) || Date.now(),
+              }));
+            if (clean.length === 0) {
+              showToast('No valid game entries found in file.', 'error');
+              return;
+            }
+            openConfirm({
+              title: `Import ${clean.length} games?`,
+              message: 'Choose whether to merge with your current catalog or replace it completely.',
+              actions: [
+                { label: 'Cancel' },
+                {
+                  label: 'Merge',
+                  className: 'px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold',
+                  onClick: () => {
+                    const existingIds = new Set(state.games.map(g => g.id));
+                    clean.forEach(item => {
+                      if (existingIds.has(item.id)) item.id = uid();
+                      state.games.unshift(item);
+                    });
+                    saveGames();
+                    renderAll();
+                    showToast(`Merged ${clean.length} games into catalog`);
+                  }
+                },
+                {
+                  label: 'Replace All',
+                  className: 'px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold',
+                  onClick: () => {
+                    state.games = clean;
+                    saveGames();
+                    dismissBanner();
+                    renderAll();
+                    showToast(`Imported ${clean.length} games`);
+                  }
+                }
+              ]
+            });
+          } catch (err) {
+            showToast('Could not read JSON file. Please check its format.', 'error');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // RFC-4180 CSV parser (handles quoted commas & escaped quotes)
+      function parseCSV(text) {
+        const rows = [];
+        let row = [];
+        let field = '';
+        let inQuotes = false;
+        const cleanText = text.replace(/^\uFEFF/, '');
+        for (let i = 0; i < cleanText.length; i++) {
+          const ch = cleanText[i];
+          const next = cleanText[i + 1];
+          if (inQuotes) {
+            if (ch === '"' && next === '"') {
+              field += '"';
+              i++;
+            } else if (ch === '"') {
+              inQuotes = false;
+            } else {
+              field += ch;
+            }
+          } else {
+            if (ch === '"') {
+              inQuotes = true;
+            } else if (ch === ',') {
+              row.push(field);
+              field = '';
+            } else if (ch === '\r' && next === '\n') {
+              row.push(field);
+              rows.push(row);
+              row = [];
+              field = '';
+              i++;
+            } else if (ch === '\n' || ch === '\r') {
+              row.push(field);
+              rows.push(row);
+              row = [];
+              field = '';
+            } else {
+              field += ch;
+            }
+          }
+        }
+        if (field.length > 0 || row.length > 0) {
+          row.push(field);
+          rows.push(row);
+        }
+        if (rows.length < 2) return [];
+        const headers = rows[0].map(h => h.trim().toLowerCase());
+        return rows.slice(1)
+          .filter(r => r.some(cell => cell.trim() !== ''))
+          .map(r => {
+            const obj = {};
+            headers.forEach((h, idx) => { obj[h] = (r[idx] ?? '').trim(); });
+            return obj;
+          });
+      }
+
+      function mapPriceChartingCondition(includeStr) {
+        const s = (includeStr || '').toLowerCase();
+        if (s.startsWith('new')) return 'New';
+        if (s.includes('graded')) return 'CIB';
+        if (s === 'item, box, and manual') return 'CIB';
+        if (s === 'item and box only') return 'Game in box';
+        if (s === 'item only') return 'Loose';
+        if (s === 'box only' || s === 'box and manual only') return 'Box only';
+        if (s === 'manual only') return 'Manual only';
+        if (s === 'item and manual only') return 'Loose';
+        return 'CIB';
+      }
+
+      function pickThemeForConsole(consoleName) {
+        const c = (consoleName || '').toLowerCase();
+        if (c.includes('nintendo 64') || c.includes('n64')) return 'indigo';
+        if (c.includes('super nintendo') || c.includes('snes') || c.includes('famicom')) return 'fuchsia';
+        if (c.includes('switch')) return 'crimson';
+        if (c.includes('gameboy') || c.includes('game boy')) return 'gold';
+        if (c.includes('gamecube') || c.includes('wii')) return 'sky';
+        if (c.includes('nes')) return 'slate';
+        if (c.includes('playstation') || c.includes('psp')) return 'indigo';
+        if (c.includes('xbox')) return 'emerald';
+        if (c.includes('sega')) return 'sky';
+        if (c.includes('atari')) return 'amber';
+        return 'slate';
+      }
+
+      function handleImportCSVFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const rawText = String(reader.result || '');
+            if (rawText.trim().startsWith('{') || rawText.trim().startsWith('[')) {
+              showToast('That looks like a JSON file—use Import JSON instead.', 'error');
+              return;
+            }
+            const rows = parseCSV(rawText);
+            if (rows.length === 0) {
+              showToast('CSV file appears empty or unreadable.', 'error');
+              return;
+            }
+            const first = rows[0];
+            const isPriceCharting = 'product-name' in first || 'console-name' in first || 'price-in-pennies' in first;
+
+            const consolesSet = new Set();
+            const parsedGames = rows.map(r => {
+              const title = isPriceCharting ? (r['product-name'] || '') : (r['title'] || r['name'] || r['game'] || '');
+              if (!title.trim()) return null;
+
+              const platform = isPriceCharting
+                ? (r['console-name'] || 'Other')
+                : (r['platform'] || r['console'] || 'Other');
+              consolesSet.add(platform);
+
+              const includeStr = isPriceCharting ? (r['include-string'] || '') : '';
+              const condition = isPriceCharting
+                ? mapPriceChartingCondition(includeStr)
+                : (r['condition'] || 'CIB');
+
+              let price = 0;
+              if (isPriceCharting) {
+                const costPennies = Number(r['cost-basis-in-pennies']) || 0;
+                const valPennies = Number(r['price-in-pennies']) || 0;
+                price = Math.round(((costPennies > 0 ? costPennies : valPennies) / 100) * 100) / 100;
+              } else {
+                price = Math.max(0, Number(String(r['price'] || '0').replace(/[^0-9.]/g, '')) || 0);
+              }
+
+              const tags = [];
+              if (isPriceCharting) {
+                if (r['folder']) tags.push(r['folder']);
+                if (includeStr.toLowerCase().includes('graded')) tags.push('Graded');
+                if (includeStr.toLowerCase() === 'item and manual only') tags.push('Item+Manual');
+                if (includeStr.toLowerCase() === 'box and manual only') tags.push('Box+Manual');
+              } else if (r['tags']) {
+                r['tags'].split(/[;,]/).map(t => t.trim()).filter(Boolean).forEach(t => tags.push(t));
+              }
+
+              const noteParts = [];
+              if (isPriceCharting) {
+                if (r['notes']) noteParts.push(r['notes']);
+                if (r['condition-string'] && r['condition-string'].toLowerCase() !== 'normal wear') {
+                  noteParts.push(`Condition notes: ${r['condition-string']}`);
+                }
+                if (includeStr && ['Item and Manual only', 'Box and Manual only'].includes(includeStr)) {
+                  noteParts.push(`Included: ${includeStr}`);
+                }
+                if (r['grading-company'] || r['grading-cert-id']) {
+                  noteParts.push(`Graded: ${[r['grading-company'], r['grading-cert-id']].filter(Boolean).join(' #')}`);
+                }
+                const qty = Number(r['quantity']) || 1;
+                if (qty > 1) noteParts.push(`Qty: ${qty}`);
+                const costPennies = Number(r['cost-basis-in-pennies']) || 0;
+                const valPennies = Number(r['price-in-pennies']) || 0;
+                if (costPennies > 0 && valPennies > 0) {
+                  noteParts.push(`PriceCharting value: $${(valPennies / 100).toFixed(2)}`);
+                }
+              } else if (r['notes']) {
+                noteParts.push(r['notes']);
+              }
+
+              const dateStr = isPriceCharting ? (r['date-purchased'] || r['date-entered'] || '') : '';
+              const addedAt = dateStr && !isNaN(Date.parse(dateStr)) ? Date.parse(dateStr) : Date.now();
+
+              const pcId = isPriceCharting && r['id'] ? `pc-${r['id']}-${r['condition-id'] || '0'}` : uid();
+
+              return {
+                id: pcId,
+                title: title.trim(),
+                developer: isPriceCharting ? '' : (r['developer'] || ''),
+                platform,
+                genre: isPriceCharting ? 'Retro / Physical' : (r['genre'] || 'Indie'),
+                year: isPriceCharting ? '' : (r['year'] ? Number(r['year']) : ''),
+                status: isPriceCharting ? 'Backlog' : (r['status'] || 'Backlog'),
+                format: 'Physical',
+                condition,
+                edition: includeStr.toLowerCase().includes('graded') ? 'Graded' : (r['edition'] || 'Standard'),
+                hours: isPriceCharting ? 0 : (Math.max(0, Number(r['hours']) || 0)),
+                price,
+                rating: isPriceCharting ? 0 : Math.max(0, Math.min(5, Number(r['rating']) || 0)),
+                favorite: !isPriceCharting && String(r['favorite']).toLowerCase() === 'yes',
+                theme: pickThemeForConsole(platform),
+                photos: [],
+                coverData: '',
+                tags,
+                notes: noteParts.join(' • '),
+                addedAt,
+              };
+            }).filter(Boolean);
+
+            if (parsedGames.length === 0) {
+              showToast('No valid game rows found in CSV.', 'error');
+              return;
+            }
+
+            const label = isPriceCharting ? 'PriceCharting CSV' : 'CSV';
+            openConfirm({
+              title: `Import ${parsedGames.length} items from ${label}?`,
+              message: `Detected ${consolesSet.size} platform${consolesSet.size === 1 ? '' : 's'}. All new console names will be added to your Platform dropdown automatically. Merge with your current catalog or replace it?`,
+              actions: [
+                { label: 'Cancel' },
+                {
+                  label: 'Merge',
+                  className: 'px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold',
+                  onClick: () => {
+                    consolesSet.forEach(c => addCustomOptionValue('platform', c));
+                    const existingIds = new Set(state.games.map(g => g.id));
+                    parsedGames.forEach(item => {
+                      if (existingIds.has(item.id)) item.id = uid();
+                      state.games.unshift(item);
+                    });
+                    saveGames();
+                    state.visibleLimit = 60;
+                    renderAll();
+                    showToast(`Merged ${parsedGames.length} items from CSV`);
+                  }
+                },
+                {
+                  label: 'Replace All',
+                  className: 'px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold',
+                  onClick: () => {
+                    consolesSet.forEach(c => addCustomOptionValue('platform', c));
+                    state.games = parsedGames;
+                    saveGames();
+                    dismissBanner();
+                    state.visibleLimit = 60;
+                    renderAll();
+                    showToast(`Imported ${parsedGames.length} items from CSV`);
+                  }
+                }
+              ]
+            });
+          } catch (err) {
+            showToast('Could not parse CSV file. Check its formatting.', 'error');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // Wire Global Events
+      function bindEvents() {
+        // Tabs
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeTab = btn.dataset.tab;
+            state.visibleLimit = 60;
+            renderAll();
+          });
+        });
+
+        // Theme toggle
+        document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+          const isDark = document.documentElement.classList.toggle('dark');
+          saveTheme(isDark ? 'dark' : 'light');
+          if (state.activeTab === 'stats') renderStats();
+        });
+
+        // Data menu dropdown
+        const dataBtn = document.getElementById('btn-data-menu');
+        const dataMenu = document.getElementById('data-menu-dropdown');
+        dataBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          dataMenu.classList.toggle('hidden');
+        });
+        document.addEventListener('click', e => {
+          if (!dataMenu.contains(e.target) && !dataBtn.contains(e.target)) {
+            dataMenu.classList.add('hidden');
+          }
+        });
+
+        document.getElementById('btn-export-json').addEventListener('click', () => { dataMenu.classList.add('hidden'); exportJSON(); });
+        document.getElementById('btn-export-csv').addEventListener('click', () => { dataMenu.classList.add('hidden'); exportCSV(); });
+        document.getElementById('input-import-json').addEventListener('change', e => {
+          dataMenu.classList.add('hidden');
+          handleImportFile(e.target.files[0]);
+          e.target.value = '';
+        });
+        document.getElementById('input-import-csv').addEventListener('change', e => {
+          dataMenu.classList.add('hidden');
+          handleImportCSVFile(e.target.files[0]);
+          e.target.value = '';
+        });
+        document.getElementById('btn-show-more').addEventListener('click', () => {
+          state.visibleLimit += 60;
+          renderCollection();
+        });
+        document.getElementById('btn-show-all').addEventListener('click', () => {
+          state.visibleLimit = 999999;
+          renderCollection();
+        });
+        document.getElementById('btn-load-sample').addEventListener('click', () => {
+          dataMenu.classList.add('hidden');
+          openConfirm({
+            title: 'Load sample collection?',
+            message: 'This will replace your current catalog with 8 starter sample games.',
+            actions: [
+              { label: 'Cancel' },
+              {
+                label: 'Load Samples',
+                className: 'px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold',
+                onClick: () => {
+                  state.games = getSampleGames();
+                  saveGames();
+                  renderAll();
+                  showToast('Sample collection loaded');
+                }
+              }
+            ]
+          });
+        });
+
+        const clearAllAction = () => {
+          openConfirm({
+            title: 'Clear entire catalog?',
+            message: 'This removes every game from your library and wishlist. Consider exporting a JSON backup first.',
+            actions: [
+              { label: 'Cancel' },
+              {
+                label: 'Clear All',
+                className: 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold',
+                onClick: () => {
+                  state.games = [];
+                  saveGames();
+                  dismissBanner();
+                  renderAll();
+                  showToast('Catalog cleared', 'info');
+                }
+              }
+            ]
+          });
+        };
+        document.getElementById('btn-clear-all').addEventListener('click', () => { dataMenu.classList.add('hidden'); clearAllAction(); });
+        document.getElementById('btn-banner-clear').addEventListener('click', clearAllAction);
+        document.getElementById('btn-banner-dismiss').addEventListener('click', dismissBanner);
+
+        // Add buttons
+        document.getElementById('btn-add-game').addEventListener('click', () => openGameModal(null));
+        document.getElementById('btn-empty-add').addEventListener('click', () => openGameModal(null));
+
+        // Search & filters
+        const searchInput = document.getElementById('input-search');
+        searchInput.addEventListener('input', () => {
+          state.search = searchInput.value;
+          state.visibleLimit = 60;
+          renderCollection();
+        });
+        document.getElementById('btn-clear-search').addEventListener('click', () => {
+          state.search = '';
+          searchInput.value = '';
+          renderCollection();
+          searchInput.focus();
+        });
+        document.getElementById('filter-platform').addEventListener('change', e => { state.filterPlatform = e.target.value; renderCollection(); });
+        document.getElementById('filter-status').addEventListener('change', e => { state.filterStatus = e.target.value; renderCollection(); });
+        document.getElementById('filter-genre').addEventListener('change', e => { state.filterGenre = e.target.value; renderCollection(); });
+        document.getElementById('filter-condition').addEventListener('change', e => { state.filterCondition = e.target.value; renderCollection(); });
+        document.getElementById('btn-filter-favorites').addEventListener('click', () => { state.favoritesOnly = !state.favoritesOnly; renderCollection(); });
+        document.getElementById('sort-by').addEventListener('change', e => { state.sortBy = e.target.value; renderCollection(); });
+
+        const resetFilters = () => {
+          state.search = '';
+          state.filterPlatform = '';
+          state.filterStatus = '';
+          state.filterGenre = '';
+          state.filterCondition = '';
+          state.favoritesOnly = false;
+          searchInput.value = '';
+          document.getElementById('filter-platform').value = '';
+          document.getElementById('filter-status').value = '';
+          document.getElementById('filter-genre').value = '';
+          document.getElementById('filter-condition').value = '';
+          renderCollection();
+        };
+        document.getElementById('btn-reset-filters').addEventListener('click', resetFilters);
+        document.getElementById('btn-empty-reset').addEventListener('click', resetFilters);
+
+        // View toggle
+        document.getElementById('btn-view-grid').addEventListener('click', () => { state.viewMode = 'grid'; renderCollection(); });
+        document.getElementById('btn-view-list').addEventListener('click', () => { state.viewMode = 'list'; renderCollection(); });
+
+        // Delegated actions on Grid & List
+        const handleCardClick = e => {
+          const actionBtn = e.target.closest('[data-action]');
+          if (actionBtn) {
+            e.stopPropagation();
+            const id = actionBtn.dataset.id;
+            const action = actionBtn.dataset.action;
+            const game = state.games.find(x => x.id === id);
+            if (!game) return;
+            if (action === 'fav') {
+              game.favorite = !game.favorite;
+              saveGames();
+              renderCollection();
+            } else if (action === 'plus-hour') {
+              game.hours = Math.round(((Number(game.hours) || 0) + 1) * 10) / 10;
+              saveGames();
+              renderKPIs();
+              renderCollection();
+              showToast(`Logged +1h on "${game.title}"`);
+            } else if (action === 'move-library') {
+              game.status = 'Backlog';
+              saveGames();
+              renderAll();
+              showToast(`Moved "${game.title}" to Backlog`);
+            } else if (action === 'edit') {
+              openGameModal(game);
+            } else if (action === 'delete') {
+              confirmDeleteGame(id);
+            }
+            return;
+          }
+          const card = e.target.closest('[data-game-id]');
+          if (card) openDetailModal(card.dataset.gameId);
+        };
+        document.getElementById('games-grid').addEventListener('click', handleCardClick);
+        document.getElementById('games-list-body').addEventListener('click', handleCardClick);
+
+        // Compress uploaded photo so many physical box photos fit in localStorage
+        function processCoverFile(file) {
+          if (!file || !file.type.startsWith('image/')) {
+            showToast('Please select a valid image file.', 'error');
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const maxW = 520;
+              const maxH = 720;
+              let w = img.width;
+              let h = img.height;
+              const ratio = Math.min(maxW / w, maxH / h, 1);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+              modalPhotos.push(dataUrl);
+              renderCoverPreview();
+            };
+            img.onerror = () => showToast('Could not read that image.', 'error');
+            img.src = String(reader.result);
+          };
+          reader.readAsDataURL(file);
+        }
+
+        function processCoverFiles(fileList) {
+          const files = Array.from(fileList || []);
+          if (files.length === 0) return;
+          files.forEach(processCoverFile);
+        }
+
+        // Add photo from web / Google Drive share URL
+        const addPhotoFromUrl = () => {
+          const inp = document.getElementById('field-photo-url');
+          const raw = inp.value.trim();
+          if (!raw) {
+            showToast('Paste an image or Google Drive file link first.', 'error');
+            return;
+          }
+          if (!/^https?:\/\//i.test(raw)) {
+            showToast('Please paste a full https:// link.', 'error');
+            return;
+          }
+          if (/drive\.google\.com\/drive\/folders\//i.test(raw)) {
+            document.getElementById('field-drive-folder').value = raw;
+            inp.value = '';
+            showToast('Saved as Drive Folder link below (paste a file link to display an image).', 'info');
+            return;
+          }
+          const resolved = normalizePhotoUrl(raw);
+          modalPhotos.push(resolved);
+          inp.value = '';
+          renderCoverPreview();
+          showToast('Linked photo added (make sure Drive file sharing is "Anyone with link")', 'info');
+        };
+        // --- Google Drive Folder Picker + Auto Photo Importer ---
+        const GOOGLE_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com';
+        const GOOGLE_API_KEY = 'YOUR_GOOGLE_API_KEY';
+        const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
+
+        let driveAccessToken = null;
+        let pickerApiLoaded = false;
+
+        async function fetchImagesFromDriveFolder(folderId) {
+          showToast('Scanning folder for photos...', 'info');
+          try {
+            const query = `'${folderId}' in parents and mimeType contains 'image/' and trashed = false`;
+            const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id,name,mimeType)&pageSize=50`;
+
+            const res = await fetch(url, {
+              headers: { Authorization: `Bearer ${driveAccessToken}` }
+            });
+            if (!res.ok) throw new Error('Drive API request failed');
+
+            const data = await res.json();
+            const files = data.files || [];
+
+            if (files.length === 0) {
+              showToast('Folder linked, but no image files were found inside.', 'info');
+              return;
+            }
+
+            let added = 0;
+            files.forEach(file => {
+              const imgUrl = `https://drive.google.com/thumbnail?id=${file.id}&sz=w800`;
+              if (!modalPhotos.includes(imgUrl)) {
+                modalPhotos.push(imgUrl);
+                added++;
+              }
+            });
+
+            renderCoverPreview();
+            showToast(`Linked folder and pulled ${added} photo${added === 1 ? '' : 's'}!`);
+          } catch (err) {
+            console.error(err);
+            showToast('Folder linked, but could not auto-load photos. Check Drive API permissions.', 'error');
+          }
+        }
+
+        function openDriveFolderPicker() {
+          if (GOOGLE_CLIENT_ID.startsWith('YOUR_')) {
+            window.open('https://drive.google.com/drive/my-drive', '_blank', 'noopener,noreferrer');
+            showToast('Add your Google Client ID & API Key in the code to enable the in-app folder picker and auto-import.', 'info');
+            return;
+          }
+
+          if (typeof gapi === 'undefined' || typeof google === 'undefined') {
+            showToast('Google Drive scripts are still loading. Try again in a moment.', 'error');
+            return;
+          }
+
+          const showPicker = () => {
+            const view = new google.picker.DocsView(google.picker.ViewId.FOLDERS)
+              .setIncludeFolders(true)
+              .setSelectFolderEnabled(true);
+
+            const picker = new google.picker.PickerBuilder()
+              .addView(view)
+              .setOAuthToken(driveAccessToken)
+              .setDeveloperKey(GOOGLE_API_KEY)
+              .setTitle('Select a Google Drive Folder')
+              .setCallback(data => {
+                if (data.action === google.picker.Action.PICKED && data.docs?.[0]) {
+                  const folder = data.docs[0];
+                  const folderUrl = folder.url || `https://drive.google.com/drive/folders/${folder.id}`;
+                  document.getElementById('field-drive-folder').value = folderUrl;
+                  fetchImagesFromDriveFolder(folder.id);
+                }
+              })
+              .build();
+
+            picker.setVisible(true);
+          };
+
+          const loadPickerAndShow = () => {
+            if (pickerApiLoaded) {
+              showPicker();
+            } else {
+              gapi.load('picker', () => {
+                pickerApiLoaded = true;
+                showPicker();
+              });
+            }
+          };
+
+          if (driveAccessToken) {
+            loadPickerAndShow();
+            return;
+          }
+
+          const tokenClient = google.accounts.oauth2.initTokenClient({
+            client_id: GOOGLE_CLIENT_ID,
+            scope: DRIVE_SCOPE,
+            callback: response => {
+              if (response.error) {
+                showToast('Google sign-in was cancelled or failed.', 'error');
+                return;
+              }
+              driveAccessToken = response.access_token;
+              loadPickerAndShow();
+            },
+          });
+          tokenClient.requestAccessToken({ prompt: '' });
+        }
+
+        document.getElementById('btn-pick-drive-folder').addEventListener('click', openDriveFolderPicker);
+        document.getElementById('btn-add-photo-url').addEventListener('click', addPhotoFromUrl);
+        document.getElementById('field-photo-url').addEventListener('keydown', e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            addPhotoFromUrl();
+          }
+        });
+
+        // Clear all photos button
+        // Multi-photo upload & drag-and-drop in form
+        document.getElementById('field-cover-upload').addEventListener('change', e => {
+          processCoverFiles(e.target.files);
+          e.target.value = '';
+        });
+
+        // Custom dropdown write-in wiring for Platform, Genre, Status, Condition, Edition
+        ['platform', 'genre', 'status', 'condition', 'edition'].forEach(key => {
+          const sel = document.getElementById(`field-${key}`);
+          const wrap = document.getElementById(`custom-wrap-${key}`);
+          const inp = document.getElementById(`custom-input-${key}`);
+          let lastValidValue = sel.value;
+
+          sel.addEventListener('focus', () => {
+            if (sel.value !== CUSTOM_OPTION_VALUE) lastValidValue = sel.value;
+          });
+          sel.addEventListener('change', () => {
+            if (sel.value === CUSTOM_OPTION_VALUE) {
+              wrap.classList.remove('hidden');
+              inp.value = '';
+              inp.focus();
+            } else {
+              lastValidValue = sel.value;
+              wrap.classList.add('hidden');
+            }
+          });
+
+          const commitCustom = () => {
+            const added = addCustomOptionValue(key, inp.value);
+            if (!added) {
+              showToast('Please type a name first.', 'error');
+              inp.focus();
+              return;
+            }
+            populateModalSelect(key, added);
+            lastValidValue = added;
+            wrap.classList.add('hidden');
+            inp.value = '';
+            populateDynamicFilters();
+            showToast(`Added "${added}" to ${key} list`, 'info');
+          };
+
+          const cancelCustom = () => {
+            wrap.classList.add('hidden');
+            inp.value = '';
+            populateModalSelect(key, lastValidValue);
+          };
+
+          document.querySelector(`[data-custom-save="${key}"]`).addEventListener('click', commitCustom);
+          document.querySelector(`[data-custom-cancel="${key}"]`).addEventListener('click', cancelCustom);
+          inp.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commitCustom();
+            } else if (e.key === 'Escape') {
+              e.stopPropagation();
+              cancelCustom();
+            }
+          });
+        });
+        const dropzone = document.getElementById('cover-dropzone');
+        ['dragenter', 'dragover'].forEach(evt => {
+          dropzone.addEventListener(evt, e => {
+            e.preventDefault();
+            dropzone.classList.add('border-indigo-500', 'bg-indigo-50/40', 'dark:bg-indigo-950/30');
+          });
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+          dropzone.addEventListener(evt, e => {
+            e.preventDefault();
+            dropzone.classList.remove('border-indigo-500', 'bg-indigo-50/40', 'dark:bg-indigo-950/30');
+          });
+        });
+        dropzone.addEventListener('drop', e => {
+          if (e.dataTransfer?.files?.length) processCoverFiles(e.dataTransfer.files);
+        });
+        document.getElementById('btn-remove-cover').addEventListener('click', () => {
+          modalPhotos = [];
+          document.getElementById('field-cover-upload').value = '';
+          renderCoverPreview();
+        });
+
+        // Form submit
+        document.getElementById('form-game').addEventListener('submit', e => {
+          e.preventDefault();
+          const pendingCustom = ['platform', 'genre', 'status', 'condition', 'edition'].find(k => document.getElementById(`field-${k}`).value === CUSTOM_OPTION_VALUE);
+          if (pendingCustom) {
+            showToast(`Please add or cancel your custom ${pendingCustom} first.`, 'error');
+            document.getElementById(`custom-input-${pendingCustom}`).focus();
+            return;
+          }
+          const title = document.getElementById('field-title').value.trim();
+          if (!title) {
+            document.getElementById('error-title').classList.remove('hidden');
+            return;
+          }
+          document.getElementById('error-title').classList.add('hidden');
+
+          const id = document.getElementById('field-id').value;
+          const tagsRaw = document.getElementById('field-tags').value;
+          const payload = {
+            id: id || uid(),
+            title,
+            developer: document.getElementById('field-developer').value.trim(),
+            platform: document.getElementById('field-platform').value,
+            genre: document.getElementById('field-genre').value,
+            year: document.getElementById('field-year').value ? Number(document.getElementById('field-year').value) : '',
+            status: document.getElementById('field-status').value,
+            format: 'Physical',
+            condition: document.getElementById('field-condition').value,
+            edition: document.getElementById('field-edition').value,
+            hours: Math.max(0, Number(document.getElementById('field-hours').value) || 0),
+            price: Math.max(0, Number(document.getElementById('field-price').value) || 0),
+            rating: Number(document.getElementById('field-rating').value) || 0,
+            favorite: document.getElementById('field-favorite').checked,
+            theme: document.getElementById('field-theme').value || 'indigo',
+            photos: [...modalPhotos],
+            coverData: modalPhotos[0] || '',
+            driveFolderUrl: document.getElementById('field-drive-folder').value.trim(),
+            tags: tagsRaw.split(',').map(t => t.trim()).filter(Boolean),
+            notes: document.getElementById('field-notes').value.trim(),
+            addedAt: Date.now(),
+          };
+
+          if (id) {
+            const idx = state.games.findIndex(g => g.id === id);
+            if (idx !== -1) {
+              payload.addedAt = state.games[idx].addedAt || Date.now();
+              state.games[idx] = payload;
+            }
+            showToast(`Updated "${payload.title}"`);
+          } else {
+            state.games.unshift(payload);
+            showToast(`Added "${payload.title}" to ${payload.status === 'Wishlist' ? 'Wishlist' : 'Library'}`);
+          }
+
+          saveGames();
+          closeModal('modal-game');
+          renderAll();
+        });
+
+        // Close modals
+        document.querySelectorAll('[data-close-modal]').forEach(btn => {
+          btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+        });
+        ['modal-game', 'modal-detail', 'modal-confirm'].forEach(mid => {
+          document.getElementById(mid).addEventListener('click', e => {
+            if (e.target.id === mid) closeModal(mid);
+          });
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', e => {
+          if (e.key === 'Escape') {
+            ['modal-confirm', 'modal-detail', 'modal-game'].forEach(closeModal);
+            dataMenu.classList.add('hidden');
+          } else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+            if (state.activeTab !== 'stats') {
+              e.preventDefault();
+              searchInput.focus();
+            }
+          }
+        });
+      }
+
+      // Initialize
+      function init() {
+        const savedTheme = loadTheme();
+        document.documentElement.classList.toggle('dark', savedTheme === 'dark');
+
+        const loaded = loadGames();
+        if (loaded === null) {
+          state.games = getSampleGames();
+          saveGames();
+          if (!isBannerDismissed()) {
+            document.getElementById('sample-banner').classList.remove('hidden');
+          }
+        } else {
+          state.games = loaded;
+        }
+
+        initThemeSwatches();
+        bindEvents();
+        renderAll();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
